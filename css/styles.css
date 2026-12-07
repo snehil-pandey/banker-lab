@@ -2,30 +2,30 @@
    Order: design tokens -> base -> layout -> components -> responsive rules. */
 
 :root {
-  --bg-obsidian: #0b0f14;
-  --bg-panel: #121821;
-  --bg-elevated: #18202c;
-  --bg-input: #0e141c;
-  --bg-hover: #222d3d;
-  --border-subtle: #1e293b;
-  --border-strong: #334155;
-  --border-hover: #475569;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+  --bg-obsidian: #161614;
+  --bg-panel: #1D1D1A;
+  --bg-elevated: #252521;
+  --bg-input: #141412;
+  --bg-hover: #2E2E29;
+  --border-subtle: #2C2C27;
+  --border-strong: #3E3E37;
+  --border-hover: #525249;
+  --text-primary: #ECEAE2;
+  --text-secondary: #A8A59A;
+  --text-muted: #78756C;
 
-  --emerald: #10b981;
-  --emerald-dim: rgba(16, 185, 129, 0.14);
-  --amber: #f59e0b;
-  --amber-dim: rgba(245, 158, 11, 0.15);
-  --sky: #38bdf8;
-  --sky-dim: rgba(56, 189, 248, 0.15);
-  --rose: #f43f5e;
-  --rose-dim: rgba(244, 63, 94, 0.15);
-  --violet: #a78bfa;
-  --hud-bg: rgba(18, 24, 33, 0.92);
-  --btn-primary-bg: rgba(56, 189, 248, 0.14);
-  --btn-primary-border: rgba(56, 189, 248, 0.45);
+  --emerald: #7A9E7E;
+  --emerald-dim: rgba(122, 158, 126, 0.15);
+  --amber: #C59B62;
+  --amber-dim: rgba(197, 155, 98, 0.15);
+  --sky: #8DA182;
+  --sky-dim: rgba(141, 161, 130, 0.16);
+  --rose: #C4746B;
+  --rose-dim: rgba(196, 116, 107, 0.15);
+  --violet: #9B8FA8;
+  --hud-bg: rgba(29, 29, 26, 0.92);
+  --btn-primary-bg: rgba(141, 161, 130, 0.16);
+  --btn-primary-border: rgba(141, 161, 130, 0.45);
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'IBM Plex Mono', monospace;
@@ -37,30 +37,30 @@
 }
 
 html.light {
-  --bg-obsidian: #F5F3ED;
-  --bg-panel: #FFFDF8;
-  --bg-elevated: #EDEAE1;
-  --bg-input: #FAF8F2;
-  --bg-hover: #E5E1D6;
-  --border-subtle: #E2DED3;
-  --border-strong: #CEC8B8;
-  --border-hover: #B8B1A0;
-  --text-primary: #292A26;
-  --text-secondary: #5C5B54;
-  --text-muted: #77766E;
+  --bg-obsidian: #F5F3EC;
+  --bg-panel: #FFFDF7;
+  --bg-elevated: #EBE8DE;
+  --bg-input: #F9F7F0;
+  --bg-hover: #E3DFD3;
+  --border-subtle: #E2DED2;
+  --border-strong: #CCC7B8;
+  --border-hover: #B5AF9E;
+  --text-primary: #302F29;
+  --text-secondary: #77766D;
+  --text-muted: #8C8B82;
 
-  --emerald: #4B6B46;
-  --emerald-dim: rgba(75, 107, 70, 0.13);
-  --amber: #B77B50;
-  --amber-dim: rgba(183, 123, 80, 0.14);
-  --sky: #647B59;
-  --sky-dim: rgba(100, 123, 89, 0.14);
-  --rose: #A64B42;
-  --rose-dim: rgba(166, 75, 66, 0.13);
-  --violet: #7A6888;
-  --hud-bg: rgba(255, 253, 248, 0.92);
-  --btn-primary-bg: rgba(100, 123, 89, 0.14);
-  --btn-primary-border: rgba(100, 123, 89, 0.45);
+  --emerald: #668568;
+  --emerald-dim: rgba(102, 133, 104, 0.14);
+  --amber: #B38A53;
+  --amber-dim: rgba(179, 138, 83, 0.14);
+  --sky: #718365;
+  --sky-dim: rgba(113, 131, 101, 0.14);
+  --rose: #AD6258;
+  --rose-dim: rgba(173, 98, 88, 0.14);
+  --violet: #837591;
+  --hud-bg: rgba(255, 253, 247, 0.92);
+  --btn-primary-bg: rgba(113, 131, 101, 0.14);
+  --btn-primary-border: rgba(113, 131, 101, 0.45);
 }
 
 *, *::before, *::after {

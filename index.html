@@ -1,0 +1,3202 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>OS Deadlock &amp; Banker's Algorithm Laboratory</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="vendor/gsap/gsap.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HEADER -->
+    <header class="top-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/>
+            <rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/>
+            <path d="M9 6h6M18 9v6M15 18H9M6 15V9"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">OS Deadlock &amp; Banker's Lab</div>
+          <span class="brand-sub">Resource Allocation Graph &amp; Avoidance Simulator</span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <select id="preset-selector" class="preset-select" title="Load Educational Dataset">
+          <option value="classic_safe">Ex A: Classic Safe State (P0–P4)</option>
+          <option value="unsafe_not_deadlock">Ex B: Unsafe State (Not Deadlocked)</option>
+          <option value="multi_instance_cycle">Ex C: Multi-Instance Cycle (No Deadlock)</option>
+          <option value="actual_deadlock">Ex D: Actual Deadlock (All 4 Conditions)</option>
+          <option value="request_rejection">Ex E: Unsafe Request &amp; Rollback</option>
+        </select>
+
+        <div class="mode-tabs" role="tablist">
+          <button class="mode-btn active" data-mode="banker">Banker's Safety</button>
+          <button class="mode-btn" data-mode="request">Resource Request</button>
+          <button class="mode-btn" data-mode="detection">Deadlock Detection</button>
+          <button class="mode-btn" data-mode="analysis">Conditions &amp; Recovery</button>
+        </div>
+
+        <button class="btn" id="btn-open-wizard" title="Guided Configuration Wizard">Wizard</button>
+        <button class="btn" id="btn-open-tests" title="Run Automated Algorithm Tests">Tests</button>
+        <button class="btn btn-icon desktop-only" id="btn-toggle-left" title="Collapse/Expand Left Configuration Panel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN 3-PANEL WORKSPACE -->
+    <main class="workspace" id="workspace">
+      <!-- LEFT PANEL: SYSTEM CONFIGURATION & MODES -->
+      <section class="panel panel-left" id="panel-system" aria-label="System Configuration">
+        <div class="panel-header">
+          <div class="panel-title">System Configuration</div>
+          <span class="status-badge status-safe" id="global-status-badge">SAFE STATE</span>
+        </div>
+
+        <div class="panel-scroll" id="left-panel-content">
+          <div id="validation-container"></div>
+          <div id="mode-context-container"></div>
+
+          <!-- Processes & Resources Structure -->
+          <div class="section-box">
+            <div class="section-box-header">
+              <span class="section-label">Topology (Processes &amp; Resources)</span>
+              <div style="display:flex; gap:4px;">
+                <button class="btn" id="btn-add-proc">+ Proc</button>
+                <button class="btn" id="btn-rem-proc">- Proc</button>
+                <button class="btn" id="btn-add-res">+ Res</button>
+                <button class="btn" id="btn-rem-res">- Res</button>
+              </div>
+            </div>
+            <div class="section-hint" style="margin-bottom:8px;">Total Resource Instances (R0..Rm):</div>
+            <div class="vector-pills" id="total-resources-inputs"></div>
+          </div>
+
+          <!-- Available Vector -->
+          <div class="section-box">
+            <div class="section-box-header">
+              <span class="section-label">Available Vector</span>
+              <span class="section-hint">Total − Sum(Allocation)</span>
+            </div>
+            <div class="vector-pills" id="available-vector-display"></div>
+          </div>
+
+          <!-- Allocation Matrix -->
+          <div class="section-box">
+            <div class="section-box-header">
+              <span class="section-label">Allocation Matrix</span>
+              <span class="section-hint">Currently held instances</span>
+            </div>
+            <div class="matrix-wrapper" id="allocation-matrix-wrap"></div>
+          </div>
+
+          <!-- Maximum Matrix -->
+          <div class="section-box">
+            <div class="section-box-header">
+              <span class="section-label">Maximum Matrix</span>
+              <span class="section-hint">Peak declared demand</span>
+            </div>
+            <div class="matrix-wrapper" id="max-matrix-wrap"></div>
+          </div>
+
+          <!-- Need Matrix (Auto-Calculated) -->
+          <div class="section-box">
+            <div class="section-box-header">
+              <span class="section-label">Need Matrix (Auto)</span>
+              <span class="section-hint">Need = Max − Allocation</span>
+            </div>
+            <div class="matrix-wrapper" id="need-matrix-wrap"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CENTER PANEL: RESOURCE ALLOCATION GRAPH -->
+      <section class="panel panel-center mobile-active" id="panel-graph" aria-label="Resource Allocation Graph">
+        <div class="graph-stage" id="graph-stage">
+          <!-- Floating Top Controls -->
+          <div class="graph-top-bar">
+            <div class="graph-hud-group">
+              <select id="layout-mode-select" class="ctrl-select" title="Graph Arrangement Strategy">
+                <option value="auto" selected>Layout: Auto (Min Crossings)</option>
+                <option value="cyclic">Layout: Cyclic Ring</option>
+                <option value="bipartite">Layout: Ordered Bipartite</option>
+              </select>
+              <button class="btn" id="btn-auto-layout" title="Re-optimize Node Positions">Auto-Arrange</button>
+              <button class="btn" id="btn-toggle-claims" title="Show/Hide Dashed Claim Edges">Claims: ON</button>
+              <span class="crossing-badge" id="crossing-counter-badge" title="Active edge intersections">Crossings: 0</span>
+            </div>
+            <div class="graph-hud-group">
+              <button class="btn btn-icon" id="btn-zoom-in" title="Zoom In">+</button>
+              <button class="btn btn-icon" id="btn-zoom-out" title="Zoom Out">−</button>
+              <button class="btn" id="btn-zoom-reset" title="Fit Graph">Reset</button>
+            </div>
+          </div>
+
+          <!-- Node Inspector Overlay -->
+          <div class="node-inspector" id="node-inspector">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong id="inspector-title" style="font-family:var(--font-mono); color:var(--sky);">P0</strong>
+              <button class="btn" id="btn-close-inspector" style="padding:2px 6px; font-size:10px;">Close</button>
+            </div>
+            <div id="inspector-body" style="color:var(--text-secondary); display:flex; flex-direction:column; gap:4px;"></div>
+          </div>
+
+          <!-- Interactive SVG Canvas -->
+          <svg id="rag-svg" viewBox="0 0 900 620" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <marker id="arrow-assigned" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrow-request" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f59e0b" />
+              </marker>
+              <marker id="arrow-claim" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                <path d="M 0 2 L 8 5 L 0 8 z" fill="#64748b" />
+              </marker>
+              <marker id="arrow-safe" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#10b981" />
+              </marker>
+              <marker id="arrow-rejected" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#f43f5e" />
+              </marker>
+            </defs>
+            <g id="rag-viewport">
+              <g id="rag-edges-layer"></g>
+              <g id="rag-nodes-layer"></g>
+            </g>
+          </svg>
+
+          <!-- Legend -->
+          <div class="legend-bar">
+            <div class="legend-item"><span class="leg-dot" style="background:var(--emerald)"></span>Available Dot / Safe</div>
+            <div class="legend-item"><span class="leg-dot" style="background:var(--sky)"></span>Allocated Dot / Assigned</div>
+            <div class="legend-item"><span class="leg-dot" style="background:var(--amber)"></span>Checking / Request</div>
+            <div class="legend-item"><span class="leg-dot" style="background:var(--rose)"></span>Rejected / Deadlock</div>
+            <div class="legend-item"><span class="leg-line dashed"></span>Claim (Need)</div>
+          </div>
+
+          <!-- Simulation Transport Bar -->
+          <div class="transport-bar">
+            <div class="transport-buttons">
+              <button class="btn btn-icon" id="btn-restart" title="Restart Simulation">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+              <button class="btn btn-icon" id="btn-prev" title="Previous Step">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+              </button>
+              <button class="btn btn-primary" id="btn-play-pause" title="Play / Pause">
+                <span id="play-pause-label">Play</span>
+              </button>
+              <button class="btn btn-icon" id="btn-next" title="Next Step">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+              </button>
+              <button class="btn" id="btn-skip" title="Skip to Final Result">Skip</button>
+            </div>
+
+            <div class="step-progress-wrap">
+              <div class="step-track"><div class="step-fill" id="step-progress-fill"></div></div>
+              <span class="step-counter" id="step-counter-text">0 / 0</span>
+            </div>
+
+            <select id="speed-selector" class="ctrl-select" title="Step Delay Speed">
+              <option value="2500">Slow (2.5s)</option>
+              <option value="1500" selected>Normal (1.5s)</option>
+              <option value="700">Fast (0.7s)</option>
+              <option value="0">Instant (0s)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: LIVE EXPLANATION & EXECUTION TIMELINE -->
+      <section class="panel panel-right" id="panel-explain" aria-label="Live Algorithm Explanation">
+        <div class="panel-header">
+          <div class="panel-title">Live OS Tutor &amp; Trace</div>
+          <span class="step-tag" id="right-mode-tag">SAFETY CHECK</span>
+        </div>
+
+        <div class="panel-scroll" id="right-panel-scroll">
+          <div class="tutor-card" id="tutor-card">
+            <div class="tutor-step-header">
+              <span class="step-tag" id="tutor-step-badge">STEP 00</span>
+              <span class="section-hint" id="tutor-step-type">INITIALIZATION</span>
+            </div>
+            <div class="tutor-title" id="tutor-title">System Ready</div>
+
+            <div class="tutor-block">
+              <span class="tutor-block-lbl">What is happening</span>
+              <div class="tutor-block-text" id="tutor-what">Configure matrices or press Play to trace the algorithm step by step.</div>
+            </div>
+
+            <div class="tutor-block">
+              <span class="tutor-block-lbl">Why &amp; Mathematical Comparison</span>
+              <div class="tutor-block-text" id="tutor-why" style="margin-bottom:4px;">Element-wise vector comparison: Need[Pi] &lt;= Work.</div>
+              <div class="math-box" id="tutor-math">Work = [3, 3, 2]</div>
+            </div>
+
+            <div class="tutor-block">
+              <span class="tutor-block-lbl">Result</span>
+              <div class="tutor-block-text" id="tutor-result">Awaiting step execution.</div>
+            </div>
+
+            <div class="tutor-block">
+              <span class="tutor-block-lbl">Next Operation</span>
+              <div class="tutor-block-text" id="tutor-next">Examine process P0.</div>
+            </div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-box-header">
+              <span class="section-label">Live Work Vector</span>
+              <span class="section-hint">Available + Released</span>
+            </div>
+            <div class="vector-pills" id="live-work-vector"></div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-box-header">
+              <span class="section-label">Finish[] Array</span>
+              <span class="section-hint">Process completion status</span>
+            </div>
+            <div class="finish-grid" id="live-finish-array"></div>
+          </div>
+
+          <div class="section-box">
+            <div class="section-box-header">
+              <span class="section-label" id="sequence-box-title">Safe Sequence Progression</span>
+            </div>
+            <div class="safe-seq-bar" id="live-safe-sequence">
+              <span class="section-hint">Empty</span>
+            </div>
+          </div>
+
+          <div class="section-box" style="flex:1; min-height: 150px;">
+            <div class="section-box-header">
+              <span class="section-label">Execution History</span>
+              <span class="section-hint">Click any step to jump</span>
+            </div>
+            <div class="history-list" id="execution-history-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MOBILE 3-TAB BOTTOM NAVIGATION -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+      <button class="mobile-tab-btn" data-mobile-tab="system">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span>SYSTEM</span>
+      </button>
+      <button class="mobile-tab-btn active" data-mobile-tab="graph">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><line x1="8.7" y1="10.7" x2="15.3" y2="7.3"/><line x1="8.7" y1="13.3" x2="15.3" y2="16.7"/></svg>
+        <span>GRAPH</span>
+      </button>
+      <button class="mobile-tab-btn" data-mobile-tab="explain">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span>EXPLAIN</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- GUIDED CONFIGURATION WIZARD MODAL -->
+  <div class="modal-backdrop" id="wizard-modal" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
+    <div class="modal-card">
+      <div class="panel-header">
+        <div class="panel-title" id="wizard-title">Guided System Configuration Wizard</div>
+        <button class="btn" id="btn-close-wizard">Close</button>
+      </div>
+      <div class="modal-body" id="wizard-body"></div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-wiz-prev">Back</button>
+        <button class="btn btn-primary" id="btn-wiz-next">Next Step</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTOMATED TEST SUITE MODAL -->
+  <div class="modal-backdrop" id="tests-modal" role="dialog" aria-modal="true" aria-labelledby="tests-title">
+    <div class="modal-card">
+      <div class="panel-header">
+        <div class="panel-title" id="tests-title">Automated Algorithm Verification Suite</div>
+        <button class="btn" id="btn-close-tests">Close</button>
+      </div>
+      <div class="modal-body" id="tests-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-emerald" id="btn-rerun-tests">Re-Run All Tests</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * MODULE 1: BANKER ENGINE (PURE MATHEMATICAL & EDUCATIONAL EVENT GENERATOR)
+     * =========================================================================
+     */
+    class BankerEngine {
+      static clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      static vecLeq(a, b) {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+          if (a[i] > b[i]) return false;
+        }
+        return true;
+      }
+
+      static vecAdd(a, b) {
+        return a.map((v, i) => v + (b[i] || 0));
+      }
+
+      static vecSub(a, b) {
+        return a.map((v, i) => v - (b[i] || 0));
+      }
+
+      static vecIsZero(a) {
+        return a.every(v => v === 0);
+      }
+
+      static formatVec(v) {
+        return `[${v.join(', ')}]`;
+      }
+
+      static validateAndDerive(state) {
+        const errors = [];
+        const n = state.processes.length;
+        const m = state.resources.length;
+
+        if (n < 1) errors.push('At least 1 process is required.');
+        if (m < 1) errors.push('At least 1 resource type is required.');
+
+        for (let j = 0; j < m; j++) {
+          const tot = state.resources[j].total;
+          if (!Number.isInteger(tot) || tot < 1) {
+            errors.push(`Resource ${state.resources[j].name}: total instances must be an integer >= 1.`);
+          }
+        }
+
+        const need = Array.from({ length: n }, () => Array(m).fill(0));
+        const allocatedSum = Array(m).fill(0);
+
+        for (let i = 0; i < n; i++) {
+          const pName = state.processes[i].name;
+          if (!state.allocation[i] || state.allocation[i].length !== m) {
+            errors.push(`Allocation row dimension mismatch for ${pName}.`);
+            continue;
+          }
+          if (!state.max[i] || state.max[i].length !== m) {
+            errors.push(`Maximum row dimension mismatch for ${pName}.`);
+            continue;
+          }
+
+          for (let j = 0; j < m; j++) {
+            const alloc = state.allocation[i][j];
+            const maxVal = state.max[i][j];
+            const rName = state.resources[j].name;
+
+            if (!Number.isInteger(alloc) || alloc < 0) {
+              errors.push(`Allocation[${pName}][${rName}] cannot be negative or non-integer.`);
+            }
+            if (!Number.isInteger(maxVal) || maxVal < 0) {
+              errors.push(`Max[${pName}][${rName}] cannot be negative or non-integer.`);
+            }
+            if (maxVal > state.resources[j].total) {
+              errors.push(`Max[${pName}][${rName}] (${maxVal}) exceeds total instances of ${rName} (${state.resources[j].total}).`);
+            }
+            if (alloc > maxVal) {
+              errors.push(`Allocation[${pName}][${rName}] (${alloc}) exceeds Max[${pName}][${rName}] (${maxVal}).`);
+            }
+
+            need[i][j] = Math.max(0, maxVal - alloc);
+            allocatedSum[j] += (Number.isInteger(alloc) ? alloc : 0);
+          }
+        }
+
+        const available = Array(m).fill(0);
+        for (let j = 0; j < m; j++) {
+          const rName = state.resources[j].name;
+          available[j] = state.resources[j].total - allocatedSum[j];
+          if (available[j] < 0) {
+            errors.push(`Total allocated for ${rName} (${allocatedSum[j]}) exceeds total instances (${state.resources[j].total}).`);
+          }
+        }
+
+        if (state.pendingRequests) {
+          for (let i = 0; i < n; i++) {
+            const req = state.pendingRequests[i] || Array(m).fill(0);
+            for (let j = 0; j < m; j++) {
+              if (!Number.isInteger(req[j]) || req[j] < 0) {
+                errors.push(`Outstanding Request[${state.processes[i].name}][${state.resources[j].name}] cannot be negative.`);
+              }
+            }
+          }
+        }
+
+        return {
+          valid: errors.length === 0,
+          errors,
+          need,
+          available
+        };
+      }
+
+      static generateSafetyTrace(baseState, customIntro = null) {
+        const derived = this.validateAndDerive(baseState);
+        if (!derived.valid) {
+          return { isSafe: false, safeSequence: [], steps: [], errors: derived.errors };
+        }
+
+        const n = baseState.processes.length;
+        const m = baseState.resources.length;
+        const pNames = baseState.processes.map(p => p.name);
+        let work = [...derived.available];
+        const finish = Array(n).fill(false);
+        const allocation = this.clone(baseState.allocation);
+        const need = this.clone(derived.need);
+        const safeSequence = [];
+        const steps = [];
+
+        const pushStep = (payload) => {
+          steps.push({
+            stepIndex: steps.length,
+            work: [...work],
+            finish: [...finish],
+            safeSequence: [...safeSequence],
+            allocation: this.clone(allocation),
+            need: this.clone(need),
+            available: [...work],
+            activeProcess: null,
+            activeResource: null,
+            edgeHighlights: {},
+            blockedProcesses: [],
+            deadlockedProcesses: [],
+            ...payload
+          });
+        };
+
+        pushStep({
+          type: 'INIT',
+          title: customIntro ? customIntro.title : 'Initialize Banker\'s Safety Algorithm',
+          what: customIntro
+            ? customIntro.what
+            : `We initialize the Work vector equal to Available (${this.formatVec(work)}) and set Finish[i] = false for all ${n} processes.`,
+          why: 'Work tracks the pool of currently free resource instances as we simulate hypothetical process completions.',
+          comparison: `Work = Available = ${this.formatVec(work)} | Finish = [${finish.map(f => f ? 'T' : 'F').join(', ')}]`,
+          result: 'Ready to search for an unfinished process whose Need <= Work.',
+          next: `Inspect ${pNames[0]} to test if its remaining Need can be satisfied.`
+        });
+
+        let pass = 1;
+        while (safeSequence.length < n) {
+          let foundInPass = false;
+
+          for (let i = 0; i < n; i++) {
+            if (finish[i]) continue;
+
+            const pName = pNames[i];
+            const pNeed = need[i];
+            const canRun = this.vecLeq(pNeed, work);
+
+            const edgeHighlights = {};
+            for (let j = 0; j < m; j++) {
+              if (pNeed[j] > 0) {
+                edgeHighlights[`claim-${i}-${j}`] = canRun ? 'safe-highlight' : 'rejected';
+              }
+            }
+
+            if (canRun) {
+              foundInPass = true;
+              pushStep({
+                type: 'CHECK_PASS',
+                title: `Check ${pName}: Requirements Satisfied`,
+                what: `Examining ${pName} (Pass ${pass}). Its remaining Need ${this.formatVec(pNeed)} does not exceed current Work ${this.formatVec(work)}.`,
+                why: 'Because Need[i] <= Work for every resource type, the system can guarantee this process will finish without deadlocking.',
+                comparison: `Need[${pName}] ${this.formatVec(pNeed)} <= Work ${this.formatVec(work)}  -->  TRUE`,
+                result: `${pName} is eligible to execute and complete.`,
+                next: `Simulate ${pName} executing and releasing its allocated resources ${this.formatVec(allocation[i])}.`,
+                activeProcess: i,
+                edgeHighlights
+              });
+
+              const released = [...allocation[i]];
+              work = this.vecAdd(work, released);
+              for (let j = 0; j < m; j++) {
+                allocation[i][j] = 0;
+                need[i][j] = 0;
+              }
+              finish[i] = true;
+              safeSequence.push(pName);
+
+              const releaseEdges = {};
+              for (let j = 0; j < m; j++) {
+                if (released[j] > 0) releaseEdges[`assign-${j}-${i}`] = 'safe-highlight';
+              }
+
+              pushStep({
+                type: 'EXECUTE_RELEASE',
+                title: `Execute ${pName} & Reclaim Resources`,
+                what: `${pName} completes execution and returns its held resources ${this.formatVec(released)} back to the available pool.`,
+                why: 'In Banker\'s Algorithm, once a process finishes, all instances previously assigned to it become available for remaining processes.',
+                comparison: `Work = ${this.formatVec(this.vecSub(work, released))} + ${this.formatVec(released)} = ${this.formatVec(work)}`,
+                result: `Finish[${pName}] = true. Safe sequence is now <${safeSequence.join(', ')}>.`,
+                next: safeSequence.length < n
+                  ? 'Continue scanning remaining unfinished processes with the expanded Work vector.'
+                  : 'All processes have finished. Verify final safe state.',
+                activeProcess: i,
+                edgeHighlights: releaseEdges
+              });
+            } else {
+              const bottlenecks = [];
+              for (let j = 0; j < m; j++) {
+                if (pNeed[j] > work[j]) {
+                  bottlenecks.push(`${baseState.resources[j].name}: needs ${pNeed[j]}, only ${work[j]} free`);
+                }
+              }
+              pushStep({
+                type: 'CHECK_FAIL',
+                title: `Check ${pName}: Insufficient Resources`,
+                what: `Examining ${pName} (Pass ${pass}). Its Need ${this.formatVec(pNeed)} exceeds current Work ${this.formatVec(work)}.`,
+                why: `Bottleneck detected (${bottlenecks.join('; ')}). ${pName} must wait until another process finishes and releases resources.`,
+                comparison: `Need[${pName}] ${this.formatVec(pNeed)} <= Work ${this.formatVec(work)}  -->  FALSE`,
+                result: `${pName} cannot execute right now; skipped in this pass.`,
+                next: 'Check the next unfinished process in sequence.',
+                activeProcess: i,
+                edgeHighlights
+              });
+            }
+          }
+
+          if (!foundInPass) break;
+          pass++;
+        }
+
+        const isSafe = finish.every(Boolean);
+        const unfinishedIndices = finish.map((f, idx) => (!f ? idx : -1)).filter(idx => idx !== -1);
+        const unfinishedNames = unfinishedIndices.map(idx => pNames[idx]);
+
+        if (isSafe) {
+          pushStep({
+            type: 'FINAL_SAFE',
+            title: 'Result: SYSTEM IS IN A SAFE STATE',
+            what: `Every process has Finish[i] = true. We constructed a valid execution order: <${safeSequence.join(', ')}>.`,
+            why: 'Because at least one safe sequence exists, the OS can avoid deadlock by scheduling processes in this order if needed.',
+            comparison: `All Finish[0..${n - 1}] == true | Final Work = ${this.formatVec(work)}`,
+            result: `SAFE SEQUENCE: <${safeSequence.join(' -> ')}>`,
+            next: 'Simulation complete. You may inspect any step or submit a Resource Request.'
+          });
+        } else {
+          pushStep({
+            type: 'FINAL_UNSAFE',
+            title: 'Result: SYSTEM IS IN AN UNSAFE STATE',
+            what: `No remaining unfinished process (${unfinishedNames.join(', ')}) has Need <= Work ${this.formatVec(work)}.`,
+            why: 'Without enough free resources to guarantee completion for remaining processes, a circular wait could occur if all processes request their maximum claim. Note: Unsafe does not guarantee deadlock has already occurred, only that avoidance cannot guarantee safety.',
+            comparison: `Unfinished: [${unfinishedNames.join(', ')}] | Available Work = ${this.formatVec(work)}`,
+            result: 'UNSAFE STATE — No safe sequence exists.',
+            next: 'Inspect bottlenecks, modify allocations, or explore Deadlock Detection & Recovery.',
+            blockedProcesses: unfinishedIndices
+          });
+        }
+
+        return { isSafe, safeSequence, steps, errors: [] };
+      }
+
+      static generateRequestTrace(baseState, procIdx, requestVec) {
+        const derived = this.validateAndDerive(baseState);
+        if (!derived.valid) {
+          return { approved: false, steps: [], errors: derived.errors };
+        }
+
+        const pName = baseState.processes[procIdx].name;
+        const needI = derived.need[procIdx];
+        const avail = derived.available;
+        const steps = [];
+
+        const makeBaseStep = (payload) => ({
+          stepIndex: steps.length,
+          work: [...avail],
+          finish: Array(baseState.processes.length).fill(false),
+          safeSequence: [],
+          allocation: this.clone(baseState.allocation),
+          need: this.clone(derived.need),
+          available: [...avail],
+          activeProcess: procIdx,
+          activeResource: null,
+          edgeHighlights: {},
+          blockedProcesses: [],
+          deadlockedProcesses: [],
+          ...payload
+        });
+
+        const reqEdges = {};
+        requestVec.forEach((val, j) => {
+          if (val > 0) reqEdges[`req-${procIdx}-${j}`] = 'request';
+        });
+
+        steps.push(makeBaseStep({
+          type: 'REQ_ARRIVE',
+          title: `Resource Request Submitted by ${pName}`,
+          what: `${pName} dynamically requests resource vector Request[${pName}] = ${this.formatVec(requestVec)}.`,
+          why: 'Before granting resources, Banker\'s Algorithm verifies the request against declared Need and current Available instances, then checks if the resulting state stays safe.',
+          comparison: `Request[${pName}] = ${this.formatVec(requestVec)}`,
+          result: 'Proceeding to Step 1 validation: Request <= Need.',
+          next: `Verify Request[${pName}] <= Need[${pName}].`,
+          edgeHighlights: reqEdges,
+          tempRequestVec: { procIdx, vec: [...requestVec] }
+        }));
+
+        if (!this.vecLeq(requestVec, needI)) {
+          const badEdges = {};
+          requestVec.forEach((val, j) => {
+            if (val > 0) badEdges[`req-${procIdx}-${j}`] = 'rejected';
+          });
+          steps.push(makeBaseStep({
+            type: 'REQ_REJECT_NEED',
+            title: 'Request Denied: Exceeds Maximum Claim',
+            what: `${pName} requested ${this.formatVec(requestVec)}, which exceeds its declared remaining Need ${this.formatVec(needI)}.`,
+            why: 'A process cannot request more resources than the maximum demand it declared upon entering the system.',
+            comparison: `Request ${this.formatVec(requestVec)} <= Need ${this.formatVec(needI)}  -->  FALSE`,
+            result: 'ERROR / REJECTED: Request violates maximum claim limit.',
+            next: 'System state remains unchanged.',
+            edgeHighlights: badEdges
+          }));
+          return { approved: false, reason: 'EXCEEDS_NEED', steps, newState: null };
+        }
+
+        steps.push(makeBaseStep({
+          type: 'REQ_CHECK_NEED_OK',
+          title: 'Validation 1 Passed: Request <= Need',
+          what: `${pName}'s request ${this.formatVec(requestVec)} is within its remaining Need ${this.formatVec(needI)}.`,
+          why: 'The process is honoring its maximum resource declaration.',
+          comparison: `Request ${this.formatVec(requestVec)} <= Need ${this.formatVec(needI)}  -->  TRUE`,
+          result: 'Proceeding to Step 2 validation: Request <= Available.',
+          next: `Check if enough free instances exist in Available ${this.formatVec(avail)}.`,
+          edgeHighlights: reqEdges,
+          tempRequestVec: { procIdx, vec: [...requestVec] }
+        }));
+
+        if (!this.vecLeq(requestVec, avail)) {
+          const waitEdges = {};
+          requestVec.forEach((val, j) => {
+            if (val > 0) waitEdges[`req-${procIdx}-${j}`] = 'rejected';
+          });
+          steps.push(makeBaseStep({
+            type: 'REQ_REJECT_AVAIL',
+            title: 'Request Must Wait: Insufficient Available Resources',
+            what: `${pName} requested ${this.formatVec(requestVec)}, but only ${this.formatVec(avail)} instances are currently Available.`,
+            why: 'Resources are currently held by other processes. The requesting process must wait until sufficient instances are released.',
+            comparison: `Request ${this.formatVec(requestVec)} <= Available ${this.formatVec(avail)}  -->  FALSE`,
+            result: 'DEFERRED / REJECTED: Not enough free instances available right now.',
+            next: 'System state remains unchanged.',
+            edgeHighlights: waitEdges
+          }));
+          return { approved: false, reason: 'EXCEEDS_AVAILABLE', steps, newState: null };
+        }
+
+        const tentativeState = this.clone(baseState);
+        tentativeState.allocation[procIdx] = this.vecAdd(tentativeState.allocation[procIdx], requestVec);
+        const tentDerived = this.validateAndDerive(tentativeState);
+
+        const tentAssignEdges = {};
+        requestVec.forEach((val, j) => {
+          if (val > 0) tentAssignEdges[`assign-${j}-${procIdx}`] = 'request';
+        });
+
+        steps.push({
+          stepIndex: steps.length,
+          work: [...tentDerived.available],
+          finish: Array(baseState.processes.length).fill(false),
+          safeSequence: [],
+          allocation: this.clone(tentativeState.allocation),
+          need: this.clone(tentDerived.need),
+          available: [...tentDerived.available],
+          activeProcess: procIdx,
+          activeResource: null,
+          edgeHighlights: tentAssignEdges,
+          blockedProcesses: [],
+          deadlockedProcesses: [],
+          type: 'REQ_TENTATIVE',
+          title: `Tentatively Allocate Resources to ${pName}`,
+          what: `We pretend to grant ${this.formatVec(requestVec)} to ${pName}. Available drops to ${this.formatVec(tentDerived.available)}, Allocation[${pName}] becomes ${this.formatVec(tentativeState.allocation[procIdx])}, and Need[${pName}] becomes ${this.formatVec(tentDerived.need[procIdx])}.`,
+          why: 'Banker\'s Algorithm tests whether this hypothetical post-allocation state is safe before committing it permanently.',
+          comparison: `New Available = ${this.formatVec(avail)} - ${this.formatVec(requestVec)} = ${this.formatVec(tentDerived.available)}`,
+          result: 'Running Safety Algorithm on the tentative state...',
+          next: 'Execute safety check steps.'
+        });
+
+        const safetyResult = this.generateSafetyTrace(tentativeState, {
+          title: `Safety Check on Tentative State (After ${pName} Request)`,
+          what: `Testing if a safe sequence exists with new Available = ${this.formatVec(tentDerived.available)}.`
+        });
+
+        for (let s = 1; s < safetyResult.steps.length; s++) {
+          const sub = safetyResult.steps[s];
+          steps.push({
+            ...sub,
+            stepIndex: steps.length
+          });
+        }
+
+        if (safetyResult.isSafe) {
+          const commitEdges = {};
+          requestVec.forEach((val, j) => {
+            if (val > 0) commitEdges[`assign-${j}-${procIdx}`] = 'safe-highlight';
+          });
+          steps.push({
+            stepIndex: steps.length,
+            work: [...tentDerived.available],
+            finish: Array(baseState.processes.length).fill(true),
+            safeSequence: [...safetyResult.safeSequence],
+            allocation: this.clone(tentativeState.allocation),
+            need: this.clone(tentDerived.need),
+            available: [...tentDerived.available],
+            activeProcess: procIdx,
+            activeResource: null,
+            edgeHighlights: commitEdges,
+            blockedProcesses: [],
+            deadlockedProcesses: [],
+            type: 'REQ_APPROVED',
+            title: `REQUEST APPROVED & COMMITTED for ${pName}`,
+            what: `Because the tentative state has safe sequence <${safetyResult.safeSequence.join(', ')}>, the allocation of ${this.formatVec(requestVec)} to ${pName} is permanently committed.`,
+            why: 'Granting this request preserves deadlock avoidance guarantees.',
+            comparison: `Safe Sequence Found: <${safetyResult.safeSequence.join(' -> ')}>`,
+            result: `APPROVED: Available is now ${this.formatVec(tentDerived.available)}.`,
+            next: 'System updated with new permanent allocation.'
+          });
+          return { approved: true, reason: 'SAFE', steps, newState: tentativeState };
+        } else {
+          const rollbackEdges = {};
+          requestVec.forEach((val, j) => {
+            if (val > 0) rollbackEdges[`req-${procIdx}-${j}`] = 'rejected';
+          });
+          steps.push({
+            stepIndex: steps.length,
+            work: [...avail],
+            finish: Array(baseState.processes.length).fill(false),
+            safeSequence: [],
+            allocation: this.clone(baseState.allocation),
+            need: this.clone(derived.need),
+            available: [...avail],
+            activeProcess: procIdx,
+            activeResource: null,
+            edgeHighlights: rollbackEdges,
+            blockedProcesses: safetyResult.steps[safetyResult.steps.length - 1]?.blockedProcesses || [],
+            deadlockedProcesses: [],
+            type: 'REQ_ROLLBACK',
+            title: `REQUEST DENIED & ROLLED BACK for ${pName}`,
+            what: `Granting ${this.formatVec(requestVec)} to ${pName} leads to an UNSAFE state where no safe sequence exists. All tentative changes are rolled back.`,
+            why: 'Even though resources were physically available, granting them would leave insufficient resources to guarantee completion for remaining processes.',
+            comparison: `Tentative Available ${this.formatVec(tentDerived.available)} --> UNSAFE`,
+            result: `ROLLED BACK: Available restored to ${this.formatVec(avail)}; ${pName} must wait.`,
+            next: 'Original safe matrices restored.'
+          });
+          return { approved: false, reason: 'UNSAFE_STATE', steps, newState: null };
+        }
+      }
+
+      static generateDetectionTrace(baseState) {
+        const derived = this.validateAndDerive(baseState);
+        if (!derived.valid) {
+          return { deadlocked: false, deadlockedProcesses: [], steps: [], errors: derived.errors };
+        }
+
+        const n = baseState.processes.length;
+        const m = baseState.resources.length;
+        const pNames = baseState.processes.map(p => p.name);
+        const allocation = this.clone(baseState.allocation);
+        const requests = baseState.pendingRequests
+          ? this.clone(baseState.pendingRequests)
+          : derived.need.map((row, idx) => (this.vecIsZero(allocation[idx]) ? Array(m).fill(0) : [...row]));
+
+        let work = [...derived.available];
+        const finish = Array.from({ length: n }, (_, i) => this.vecIsZero(allocation[i]) && this.vecIsZero(requests[i]));
+        const resolvedOrder = [];
+        const steps = [];
+
+        const pushStep = (payload) => {
+          steps.push({
+            stepIndex: steps.length,
+            work: [...work],
+            finish: [...finish],
+            safeSequence: [...resolvedOrder],
+            allocation: this.clone(allocation),
+            need: this.clone(derived.need),
+            requests: this.clone(requests),
+            available: [...work],
+            activeProcess: null,
+            activeResource: null,
+            edgeHighlights: {},
+            blockedProcesses: [],
+            deadlockedProcesses: [],
+            ...payload
+          });
+        };
+
+        const zeroProcs = pNames.filter((_, i) => finish[i]);
+        pushStep({
+          type: 'DET_INIT',
+          title: 'Initialize Deadlock Detection Algorithm',
+          what: `Work = Available ${this.formatVec(work)}. Processes with zero allocation and zero outstanding request are marked Finish = true (${zeroProcs.length ? zeroProcs.join(', ') : 'none'}).`,
+          why: 'Deadlock detection examines actual outstanding Request[i] vectors (not maximum future claims) to find processes that are currently blocked forever.',
+          comparison: `Work = ${this.formatVec(work)} | Finish = [${finish.map(f => f ? 'T' : 'F').join(', ')}]`,
+          result: 'Searching for an unfinished process with Request[i] <= Work.',
+          next: 'Inspect unfinished processes.'
+        });
+
+        let progress = true;
+        while (progress) {
+          progress = false;
+          for (let i = 0; i < n; i++) {
+            if (finish[i]) continue;
+            const pName = pNames[i];
+            const reqI = requests[i];
+            const canSatisfy = this.vecLeq(reqI, work);
+
+            const edgeHighlights = {};
+            reqI.forEach((v, j) => {
+              if (v > 0) edgeHighlights[`req-${i}-${j}`] = canSatisfy ? 'safe-highlight' : 'rejected';
+            });
+
+            if (canSatisfy) {
+              progress = true;
+              const released = [...allocation[i]];
+              work = this.vecAdd(work, released);
+              for (let j = 0; j < m; j++) allocation[i][j] = 0;
+              finish[i] = true;
+              resolvedOrder.push(pName);
+
+              pushStep({
+                type: 'DET_FINISH_PROC',
+                title: `${pName} Can Complete Request & Release Resources`,
+                what: `Outstanding Request[${pName}] ${this.formatVec(reqI)} <= Work ${this.formatVec(this.vecSub(work, released))}. Assuming ${pName} finishes without needing further resources, it releases ${this.formatVec(released)}.`,
+                why: 'If a process\'s current request can be satisfied, it is not deadlocked and will eventually release its held instances.',
+                comparison: `Request[${pName}] ${this.formatVec(reqI)} <= Work  -->  TRUE | New Work = ${this.formatVec(work)}`,
+                result: `Finish[${pName}] = true.`,
+                next: 'Repeat scan for remaining unfinished processes.',
+                activeProcess: i,
+                edgeHighlights
+              });
+            } else {
+              pushStep({
+                type: 'DET_BLOCKED_PROC',
+                title: `${pName} Blocked on Current Request`,
+                what: `Request[${pName}] ${this.formatVec(reqI)} cannot be satisfied by Work ${this.formatVec(work)}.`,
+                why: 'Requested instances are currently held by other processes.',
+                comparison: `Request[${pName}] ${this.formatVec(reqI)} <= Work ${this.formatVec(work)}  -->  FALSE`,
+                result: `${pName} remains unfinished in this pass.`,
+                next: 'Check next process.',
+                activeProcess: i,
+                edgeHighlights
+              });
+            }
+          }
+        }
+
+        const deadlockedIndices = finish.map((f, i) => (!f ? i : -1)).filter(i => i !== -1);
+        const deadlockedNames = deadlockedIndices.map(i => pNames[i]);
+        const deadlocked = deadlockedIndices.length > 0;
+
+        if (deadlocked) {
+          const dlEdges = {};
+          deadlockedIndices.forEach(i => {
+            requests[i].forEach((v, j) => { if (v > 0) dlEdges[`req-${i}-${j}`] = 'deadlock'; });
+            baseState.allocation[i].forEach((v, j) => { if (v > 0) dlEdges[`assign-${j}-${i}`] = 'deadlock'; });
+          });
+
+          pushStep({
+            type: 'DET_DEADLOCK_FOUND',
+            title: `DEADLOCK DETECTED (${deadlockedNames.join(', ')})`,
+            what: `Processes [${deadlockedNames.join(', ')}] have Finish[i] = false and can never proceed with Work = ${this.formatVec(work)}.`,
+            why: 'These processes are mutually waiting on resources held within the same blocked set (Circular Wait + Hold & Wait + Mutual Exclusion + No Preemption).',
+            comparison: `Deadlocked Set = {${deadlockedNames.join(', ')}}`,
+            result: `DEADLOCK CONFIRMED across ${deadlockedIndices.length} process(es).`,
+            next: 'Use Deadlock Recovery (Process Termination or Resource Preemption) to break the cycle.',
+            deadlockedProcesses: deadlockedIndices,
+            edgeHighlights: dlEdges
+          });
+        } else {
+          pushStep({
+            type: 'DET_NO_DEADLOCK',
+            title: 'No Deadlock Detected',
+            what: 'All processes with outstanding requests can eventually acquire needed resources and terminate.',
+            why: 'Every Finish[i] reached true.',
+            comparison: `Finish = [${finish.map(() => 'T').join(', ')}]`,
+            result: 'SYSTEM FREE OF DEADLOCK.',
+            next: 'Detection complete.'
+          });
+        }
+
+        return { deadlocked, deadlockedProcesses: deadlockedIndices, steps, errors: [] };
+      }
+
+      static analyzeConditions(baseState) {
+        const derived = this.validateAndDerive(baseState);
+        const n = baseState.processes.length;
+        const m = baseState.resources.length;
+        const reqs = baseState.pendingRequests || derived.need;
+
+        const mutualExclusion = m > 0 && baseState.resources.some(r => r.total >= 1);
+
+        const holdAndWaitProcs = [];
+        for (let i = 0; i < n; i++) {
+          const holds = baseState.allocation[i].some(v => v > 0);
+          const waits = reqs[i] && reqs[i].some(v => v > 0);
+          if (holds && waits) holdAndWaitProcs.push(baseState.processes[i].name);
+        }
+        const holdAndWait = holdAndWaitProcs.length > 0;
+        const noPreemption = !baseState.allowPreemption;
+
+        const adj = new Map();
+        for (let i = 0; i < n; i++) adj.set(`P${i}`, []);
+        for (let j = 0; j < m; j++) adj.set(`R${j}`, []);
+
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < m; j++) {
+            if (baseState.allocation[i][j] > 0) {
+              adj.get(`R${j}`).push(`P${i}`);
+            }
+            if (reqs[i] && reqs[i][j] > 0) {
+              adj.get(`P${i}`).push(`R${j}`);
+            }
+          }
+        }
+
+        let hasCycle = false;
+        const visited = new Set();
+        const recStack = new Set();
+
+        const dfs = (node) => {
+          visited.add(node);
+          recStack.add(node);
+          for (const nei of (adj.get(node) || [])) {
+            if (!visited.has(nei)) {
+              if (dfs(nei)) return true;
+            } else if (recStack.has(nei)) {
+              return true;
+            }
+          }
+          recStack.delete(node);
+          return false;
+        };
+
+        for (const key of adj.keys()) {
+          if (!visited.has(key) && dfs(key)) {
+            hasCycle = true;
+            break;
+          }
+        }
+
+        const singleInstanceOnly = baseState.resources.every(r => r.total === 1);
+
+        return {
+          mutualExclusion: {
+            holds: mutualExclusion,
+            detail: mutualExclusion
+              ? 'Resources are discrete, non-shareable instances (cannot be simultaneously used by multiple processes).'
+              : 'No exclusive resources configured.'
+          },
+          holdAndWait: {
+            holds: holdAndWait,
+            detail: holdAndWait
+              ? `Processes holding resources while requesting/needing more: ${holdAndWaitProcs.join(', ')}.`
+              : 'No process simultaneously holds instances and awaits additional instances.'
+          },
+          noPreemption: {
+            holds: noPreemption,
+            detail: noPreemption
+              ? 'Allocated resources are only released voluntarily upon process completion.'
+              : 'Preemption policy enabled.'
+          },
+          circularWait: {
+            holds: hasCycle,
+            singleInstanceOnly,
+            detail: hasCycle
+              ? (singleInstanceOnly
+                  ? 'Directed cycle detected in single-instance RAG: Necessary AND sufficient for deadlock.'
+                  : 'Directed cycle detected in multi-instance RAG: Necessary, but NOT sufficient alone if external instances can resolve the cycle.')
+              : 'No directed wait cycle exists in the current Resource Allocation Graph.'
+          }
+        };
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 2: EDUCATIONAL PRESETS (MATHEMATICALLY VERIFIED)
+     * =========================================================================
+     */
+    const PRESETS = {
+      classic_safe: {
+        id: 'classic_safe',
+        label: 'Ex A: Classic Safe State (P0–P4)',
+        description: 'Standard 5-process, 3-resource Silberschatz dataset. Available = [3, 3, 2]. Yields safe sequence <P1, P3, P4, P0, P2>.',
+        processes: [{ name: 'P0' }, { name: 'P1' }, { name: 'P2' }, { name: 'P3' }, { name: 'P4' }],
+        resources: [
+          { name: 'R0', total: 10 },
+          { name: 'R1', total: 5 },
+          { name: 'R2', total: 7 }
+        ],
+        allocation: [
+          [0, 1, 0],
+          [2, 0, 0],
+          [3, 0, 2],
+          [2, 1, 1],
+          [0, 0, 2]
+        ],
+        max: [
+          [7, 5, 3],
+          [3, 2, 2],
+          [9, 0, 2],
+          [2, 2, 2],
+          [4, 3, 3]
+        ],
+        pendingRequests: [
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0]
+        ],
+        defaultRequest: { procIdx: 1, vec: [1, 0, 2] }
+      },
+
+      unsafe_not_deadlock: {
+        id: 'unsafe_not_deadlock',
+        label: 'Ex B: Unsafe State (Not Deadlocked)',
+        description: 'Available = [1, 1]. No process has Need <= Available, so no safe sequence exists—even though no process is deadlocked yet unless all claim their Max.',
+        processes: [{ name: 'P0' }, { name: 'P1' }, { name: 'P2' }],
+        resources: [
+          { name: 'R0', total: 5 },
+          { name: 'R1', total: 4 }
+        ],
+        allocation: [
+          [2, 1],
+          [1, 1],
+          [1, 1]
+        ],
+        max: [
+          [4, 3],
+          [3, 3],
+          [3, 2]
+        ],
+        pendingRequests: [
+          [0, 0],
+          [0, 0],
+          [0, 0]
+        ],
+        defaultRequest: { procIdx: 0, vec: [1, 0] }
+      },
+
+      multi_instance_cycle: {
+        id: 'multi_instance_cycle',
+        label: 'Ex C: Multi-Instance Cycle (No Deadlock)',
+        description: 'P0 -> R0 -> P1 -> R1 -> P0 forms a cycle, but R0 and R1 each have 2 instances and P2/P3 hold the second instances with zero further need—resolving the cycle safely!',
+        processes: [{ name: 'P0' }, { name: 'P1' }, { name: 'P2' }, { name: 'P3' }],
+        resources: [
+          { name: 'R0', total: 2 },
+          { name: 'R1', total: 2 }
+        ],
+        allocation: [
+          [0, 1],
+          [1, 0],
+          [1, 0],
+          [0, 1]
+        ],
+        max: [
+          [1, 1],
+          [1, 1],
+          [1, 0],
+          [0, 1]
+        ],
+        pendingRequests: [
+          [1, 0],
+          [0, 1],
+          [0, 0],
+          [0, 0]
+        ],
+        defaultRequest: { procIdx: 0, vec: [1, 0] }
+      },
+
+      actual_deadlock: {
+        id: 'actual_deadlock',
+        label: 'Ex D: Actual Deadlock (All 4 Conditions)',
+        description: 'P0, P1, and P2 each hold 1 exclusive resource and actively request the next resource in a closed cycle with Available = [0, 0, 0].',
+        processes: [{ name: 'P0' }, { name: 'P1' }, { name: 'P2' }],
+        resources: [
+          { name: 'R0', total: 1 },
+          { name: 'R1', total: 1 },
+          { name: 'R2', total: 1 }
+        ],
+        allocation: [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        max: [
+          [1, 1, 0],
+          [0, 1, 1],
+          [1, 0, 1]
+        ],
+        pendingRequests: [
+          [0, 1, 0],
+          [0, 0, 1],
+          [1, 0, 0]
+        ],
+        defaultRequest: { procIdx: 0, vec: [0, 1, 0] }
+      },
+
+      request_rejection: {
+        id: 'request_rejection',
+        label: 'Ex E: Unsafe Request & Rollback',
+        description: 'Silberschatz state after P1 was granted [1, 0, 2]. P0 now requests [0, 2, 0]. It fits within Need[P0] and within Available [2, 3, 0], so it looks harmless, but granting it drops Available to [2, 1, 0] and leaves no safe sequence. Banker\'s Algorithm rolls the request back.',
+        processes: [{ name: 'P0' }, { name: 'P1' }, { name: 'P2' }, { name: 'P3' }, { name: 'P4' }],
+        resources: [
+          { name: 'R0', total: 10 },
+          { name: 'R1', total: 5 },
+          { name: 'R2', total: 7 }
+        ],
+        allocation: [
+          [0, 1, 0],
+          [3, 0, 2],
+          [3, 0, 2],
+          [2, 1, 1],
+          [0, 0, 2]
+        ],
+        max: [
+          [7, 5, 3],
+          [3, 2, 2],
+          [9, 0, 2],
+          [2, 2, 2],
+          [4, 3, 3]
+        ],
+        pendingRequests: [
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0]
+        ],
+        defaultRequest: { procIdx: 0, vec: [0, 2, 0] }
+      }
+    };
+
+    /**
+     * =========================================================================
+     * MODULE 3: CROSSING-MINIMIZATION LAYOUT OPTIMIZER
+     * Computes Cyclic Ring and Barycenter-Sorted Bipartite coordinates that
+     * minimize edge intersections and eliminate overlapping lines.
+     * =========================================================================
+     */
+    class GraphLayoutOptimizer {
+      static extractUniquePairs(systemState, showClaims) {
+        const n = systemState.processes.length;
+        const m = systemState.resources.length;
+        const derived = BankerEngine.validateAndDerive(systemState);
+        const reqs = systemState.pendingRequests || Array.from({ length: n }, () => Array(m).fill(0));
+        const pairSet = new Set();
+        const pairs = [];
+
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < m; j++) {
+            const hasAlloc = systemState.allocation[i] && systemState.allocation[i][j] > 0;
+            const hasReq = reqs[i] && reqs[i][j] > 0;
+            const hasClaim = showClaims && derived.need[i] && derived.need[i][j] > 0;
+            if (hasAlloc || hasReq || hasClaim) {
+              const key = `${i}-${j}`;
+              if (!pairSet.has(key)) {
+                pairSet.add(key);
+                pairs.push({ p: i, r: j, weight: (hasAlloc ? 3 : 0) + (hasReq ? 3 : 0) + (hasClaim ? 1 : 0) });
+              }
+            }
+          }
+        }
+        return pairs;
+      }
+
+      static countBipartiteCrossings(pOrder, rOrder, pairs) {
+        const pRank = new Map();
+        const rRank = new Map();
+        pOrder.forEach((p, idx) => pRank.set(p, idx));
+        rOrder.forEach((r, idx) => rRank.set(r, idx));
+
+        let crossings = 0;
+        for (let a = 0; a < pairs.length; a++) {
+          for (let b = a + 1; b < pairs.length; b++) {
+            const e1 = pairs[a];
+            const e2 = pairs[b];
+            if (e1.p === e2.p || e1.r === e2.r) continue;
+            const pDiff = pRank.get(e1.p) - pRank.get(e2.p);
+            const rDiff = rRank.get(e1.r) - rRank.get(e2.r);
+            if ((pDiff < 0 && rDiff > 0) || (pDiff > 0 && rDiff < 0)) {
+              crossings++;
+            }
+          }
+        }
+        return crossings;
+      }
+
+      static countSegmentCrossings(segments) {
+        const ccw = (A, B, C) => (C.y - A.y) * (B.x - A.x) > (B.y - A.y) * (C.x - A.x);
+        const intersect = (A, B, C, D) => {
+          if ((Math.abs(A.x - C.x) < 1 && Math.abs(A.y - C.y) < 1) ||
+              (Math.abs(A.x - D.x) < 1 && Math.abs(A.y - D.y) < 1) ||
+              (Math.abs(B.x - C.x) < 1 && Math.abs(B.y - C.y) < 1) ||
+              (Math.abs(B.x - D.x) < 1 && Math.abs(B.y - D.y) < 1)) {
+            return false;
+          }
+          return ccw(A, C, D) !== ccw(B, C, D) && ccw(A, B, C) !== ccw(A, B, D);
+        };
+
+        let count = 0;
+        for (let i = 0; i < segments.length; i++) {
+          for (let j = i + 1; j < segments.length; j++) {
+            if (intersect(segments[i].p1, segments[i].p2, segments[j].p1, segments[j].p2)) {
+              count++;
+            }
+          }
+        }
+        return count;
+      }
+
+      static permutations(arr) {
+        if (arr.length <= 1) return [arr];
+        const res = [];
+        for (let i = 0; i < arr.length; i++) {
+          const rest = [...arr.slice(0, i), ...arr.slice(i + 1)];
+          for (const perm of this.permutations(rest)) {
+            res.push([arr[i], ...perm]);
+          }
+        }
+        return res;
+      }
+
+      static optimizeBipartiteOrders(n, m, pairs) {
+        let pOrder = Array.from({ length: n }, (_, i) => i);
+        let rOrder = Array.from({ length: m }, (_, j) => j);
+
+        if (n <= 5 && m <= 5) {
+          const pPerms = this.permutations(pOrder);
+          const rPerms = this.permutations(rOrder);
+          let bestCost = Infinity;
+          for (const pp of pPerms) {
+            for (const rr of rPerms) {
+              const c = this.countBipartiteCrossings(pp, rr, pairs);
+              if (c < bestCost) {
+                bestCost = c;
+                pOrder = pp;
+                rOrder = rr;
+                if (bestCost === 0) return { pOrder, rOrder, crossings: 0 };
+              }
+            }
+          }
+          return { pOrder, rOrder, crossings: bestCost };
+        }
+
+        // Multi-pass Sugiyama Barycenter + Adjacent Swap refinement for larger graphs
+        for (let iter = 0; iter < 8; iter++) {
+          const pPos = new Map(pOrder.map((p, idx) => [p, idx]));
+          rOrder.sort((rA, rB) => {
+            const edgesA = pairs.filter(e => e.r === rA);
+            const edgesB = pairs.filter(e => e.r === rB);
+            const avgA = edgesA.length ? edgesA.reduce((s, e) => s + pPos.get(e.p) * e.weight, 0) / edgesA.reduce((s, e) => s + e.weight, 0) : rA;
+            const avgB = edgesB.length ? edgesB.reduce((s, e) => s + pPos.get(e.p) * e.weight, 0) / edgesB.reduce((s, e) => s + e.weight, 0) : rB;
+            return avgA - avgB;
+          });
+
+          const rPos = new Map(rOrder.map((r, idx) => [r, idx]));
+          pOrder.sort((pA, pB) => {
+            const edgesA = pairs.filter(e => e.p === pA);
+            const edgesB = pairs.filter(e => e.p === pB);
+            const avgA = edgesA.length ? edgesA.reduce((s, e) => s + rPos.get(e.r) * e.weight, 0) / edgesA.reduce((s, e) => s + e.weight, 0) : pA;
+            const avgB = edgesB.length ? edgesB.reduce((s, e) => s + rPos.get(e.r) * e.weight, 0) / edgesB.reduce((s, e) => s + e.weight, 0) : pB;
+            return avgA - avgB;
+          });
+        }
+
+        return {
+          pOrder,
+          rOrder,
+          crossings: this.countBipartiteCrossings(pOrder, rOrder, pairs)
+        };
+      }
+
+      static buildBipartiteCoords(n, m, pOrder, rOrder) {
+        const positions = {};
+        const topY = 148;
+        const botY = 432;
+        const width = 840;
+        const offsetX = 30;
+
+        pOrder.forEach((pIdx, rank) => {
+          const spacing = width / (n + 1);
+          positions[`P-${pIdx}`] = { x: offsetX + spacing * (rank + 1), y: topY };
+        });
+
+        rOrder.forEach((rIdx, rank) => {
+          const spacing = width / (m + 1);
+          positions[`R-${rIdx}`] = { x: offsetX + spacing * (rank + 1), y: botY };
+        });
+
+        return positions;
+      }
+
+      static buildCyclicRingCoords(systemState, pairs) {
+        const n = systemState.processes.length;
+        const m = systemState.resources.length;
+        const cx = 450;
+        const cy = 295;
+        const rx = 315;
+        const ry = 185;
+
+        // Candidate 1: Interleaved bipartite cycle order (P0, R0, P1, R1...)
+        const { pOrder, rOrder } = this.optimizeBipartiteOrders(n, m, pairs);
+        const interleaved = [];
+        const maxLen = Math.max(n, m);
+        for (let k = 0; k < maxLen; k++) {
+          if (k < pOrder.length) interleaved.push(`P-${pOrder[k]}`);
+          if (k < rOrder.length) interleaved.push(`R-${rOrder[k]}`);
+        }
+
+        // Candidate 2: DFS Cycle-Tracing order (follows P -> R -> P chains around the perimeter)
+        const adj = new Map();
+        for (let i = 0; i < n; i++) adj.set(`P-${i}`, []);
+        for (let j = 0; j < m; j++) adj.set(`R-${j}`, []);
+        const reqs = systemState.pendingRequests || Array.from({ length: n }, () => Array(m).fill(0));
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < m; j++) {
+            if (systemState.allocation[i][j] > 0) adj.get(`R-${j}`).push(`P-${i}`);
+            if (reqs[i] && reqs[i][j] > 0) adj.get(`P-${i}`).push(`R-${j}`);
+          }
+        }
+        const traced = [];
+        const seen = new Set();
+        const walk = (u) => {
+          seen.add(u);
+          traced.push(u);
+          for (const v of (adj.get(u) || [])) {
+            if (!seen.has(v)) walk(v);
+          }
+        };
+        for (const k of interleaved) {
+          if (!seen.has(k)) walk(k);
+        }
+
+        const toCoords = (ringList) => {
+          const pos = {};
+          const total = ringList.length;
+          ringList.forEach((key, idx) => {
+            const angle = -Math.PI / 2 + (2 * Math.PI * idx) / total;
+            pos[key] = {
+              x: cx + rx * Math.cos(angle),
+              y: cy + ry * Math.sin(angle)
+            };
+          });
+          return pos;
+        };
+
+        const pos1 = toCoords(interleaved);
+        const pos2 = toCoords(traced);
+
+        const segs1 = pairs.map(e => ({ p1: pos1[`P-${e.p}`], p2: pos1[`R-${e.r}`] }));
+        const segs2 = pairs.map(e => ({ p1: pos2[`P-${e.p}`], p2: pos2[`R-${e.r}`] }));
+        const c1 = this.countSegmentCrossings(segs1);
+        const c2 = this.countSegmentCrossings(segs2);
+
+        return c2 < c1
+          ? { positions: pos2, crossings: c2 }
+          : { positions: pos1, crossings: c1 };
+      }
+
+      static computeBestLayout(systemState, mode = 'auto', showClaims = true) {
+        const n = systemState.processes.length;
+        const m = systemState.resources.length;
+        const pairs = this.extractUniquePairs(systemState, showClaims);
+
+        const bip = this.optimizeBipartiteOrders(n, m, pairs);
+        const bipPositions = this.buildBipartiteCoords(n, m, bip.pOrder, bip.rOrder);
+        const cyc = this.buildCyclicRingCoords(systemState, pairs);
+
+        if (mode === 'bipartite') {
+          return { positions: bipPositions, crossings: bip.crossings, chosenMode: 'bipartite' };
+        }
+        if (mode === 'cyclic') {
+          return { positions: cyc.positions, crossings: cyc.crossings, chosenMode: 'cyclic' };
+        }
+
+        // Auto mode: prefer cyclic ring when graph is a clean cycle or yields strictly fewer crossings
+        if (cyc.crossings < bip.crossings || (cyc.crossings === 0 && n <= 4 && m <= 4 && pairs.length >= n)) {
+          return { positions: cyc.positions, crossings: cyc.crossings, chosenMode: 'cyclic' };
+        }
+        return { positions: bipPositions, crossings: bip.crossings, chosenMode: 'bipartite' };
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 4: SIMULATION CONTROLLER (DETERMINISTIC STEP ENGINE & PLAYBACK)
+     * =========================================================================
+     */
+    class SimulationController {
+      constructor(onStepChange, onPlayStateChange) {
+        this.steps = [];
+        this.currentIndex = 0;
+        this.isPlaying = false;
+        this.speedMs = 1500;
+        this.timerId = null;
+        this.onStepChange = onStepChange;
+        this.onPlayStateChange = onPlayStateChange;
+      }
+
+      loadSteps(steps, autoStart = false) {
+        this.pause();
+        this.steps = Array.isArray(steps) ? steps : [];
+        this.currentIndex = 0;
+        this.emitStep();
+        if (autoStart && this.steps.length > 1) {
+          this.play();
+        }
+      }
+
+      getCurrentStep() {
+        return this.steps[this.currentIndex] || null;
+      }
+
+      play() {
+        if (this.steps.length <= 1) return;
+        if (this.currentIndex >= this.steps.length - 1) {
+          this.currentIndex = 0;
+          this.emitStep();
+        }
+        this.isPlaying = true;
+        this.onPlayStateChange(true);
+        this.scheduleNext();
+      }
+
+      pause() {
+        this.isPlaying = false;
+        if (this.timerId !== null) {
+          clearTimeout(this.timerId);
+          this.timerId = null;
+        }
+        this.onPlayStateChange(false);
+      }
+
+      togglePlay() {
+        if (this.isPlaying) this.pause();
+        else this.play();
+      }
+
+      scheduleNext() {
+        if (!this.isPlaying) return;
+        if (this.timerId !== null) clearTimeout(this.timerId);
+
+        if (this.speedMs === 0) {
+          this.skipToEnd();
+          return;
+        }
+
+        this.timerId = setTimeout(() => {
+          if (!this.isPlaying) return;
+          if (this.currentIndex < this.steps.length - 1) {
+            this.currentIndex++;
+            this.emitStep();
+            if (this.currentIndex < this.steps.length - 1) {
+              this.scheduleNext();
+            } else {
+              this.pause();
+            }
+          } else {
+            this.pause();
+          }
+        }, this.speedMs);
+      }
+
+      nextStep() {
+        this.pause();
+        if (this.currentIndex < this.steps.length - 1) {
+          this.currentIndex++;
+          this.emitStep();
+        }
+      }
+
+      prevStep() {
+        this.pause();
+        if (this.currentIndex > 0) {
+          this.currentIndex--;
+          this.emitStep();
+        }
+      }
+
+      jumpToStep(idx) {
+        this.pause();
+        if (idx >= 0 && idx < this.steps.length) {
+          this.currentIndex = idx;
+          this.emitStep();
+        }
+      }
+
+      restart() {
+        this.pause();
+        this.currentIndex = 0;
+        this.emitStep();
+      }
+
+      skipToEnd() {
+        this.pause();
+        if (this.steps.length > 0) {
+          this.currentIndex = this.steps.length - 1;
+          this.emitStep();
+        }
+      }
+
+      setSpeed(ms) {
+        this.speedMs = Number(ms);
+        if (this.isPlaying) {
+          this.scheduleNext();
+        }
+      }
+
+      emitStep() {
+        this.onStepChange(this.getCurrentStep(), this.currentIndex, this.steps.length);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 5: GSAP ANIMATOR (SYNCHRONIZED GRAPH & DOT TRANSITIONS)
+     * =========================================================================
+     */
+    class GSAPAnimator {
+      constructor() {
+        this.activeTimeline = null;
+        this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
+
+      killActive() {
+        if (this.activeTimeline) {
+          this.activeTimeline.kill();
+          this.activeTimeline = null;
+        }
+      }
+
+      animateStep(step, svgElement) {
+        this.killActive();
+        if (!step || !svgElement || this.reducedMotion || typeof gsap === 'undefined') return;
+
+        const tl = gsap.timeline();
+        this.activeTimeline = tl;
+
+        if (step.activeProcess !== null && step.activeProcess !== undefined) {
+          const procNode = svgElement.querySelector(`[data-node-id="P-${step.activeProcess}"] .proc-halo`);
+          if (procNode) {
+            tl.fromTo(
+              procNode,
+              { attr: { r: 28 }, opacity: 0.9 },
+              { attr: { r: 38 }, opacity: 0.25, duration: 0.55, ease: 'power2.out' },
+              0
+            );
+          }
+        }
+
+        if (step.type === 'EXECUTE_RELEASE' || step.type === 'REQ_APPROVED') {
+          const availDots = svgElement.querySelectorAll('.inst-dot.available');
+          if (availDots.length) {
+            tl.fromTo(
+              availDots,
+              { scale: 1.45, transformOrigin: 'center center' },
+              { scale: 1, duration: 0.45, stagger: 0.02, ease: 'back.out(1.7)' },
+              0
+            );
+          }
+        }
+
+        if (step.type === 'REQ_ROLLBACK' || step.type === 'REQ_REJECT_NEED' || step.type === 'REQ_REJECT_AVAIL' || step.type === 'DET_DEADLOCK_FOUND') {
+          const badEdges = svgElement.querySelectorAll('.rag-edge.rejected, .rag-edge.deadlock');
+          if (badEdges.length) {
+            tl.fromTo(
+              badEdges,
+              { opacity: 0.2 },
+              { opacity: 1, duration: 0.22, repeat: 2, yoyo: true, ease: 'power1.inOut' },
+              0
+            );
+          }
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 6: INTERACTIVE SVG RESOURCE ALLOCATION GRAPH (RAG) RENDERER
+     * =========================================================================
+     */
+    class RAGRenderer {
+      constructor(svgEl, onSelectNode, onCrossingUpdate) {
+        this.svg = svgEl;
+        this.viewport = svgEl.querySelector('#rag-viewport');
+        this.edgesLayer = svgEl.querySelector('#rag-edges-layer');
+        this.nodesLayer = svgEl.querySelector('#rag-nodes-layer');
+        this.onSelectNode = onSelectNode;
+        this.onCrossingUpdate = onCrossingUpdate;
+
+        this.showClaims = true;
+        this.layoutMode = 'auto';
+        this.selectedNode = null;
+        this.nodePositions = {};
+
+        this.transform = { x: 0, y: 0, scale: 1 };
+        this.isPanning = false;
+        this.panStart = { x: 0, y: 0 };
+        this.draggingNodeKey = null;
+        this.dragOffset = { x: 0, y: 0 };
+
+        this.lastSystemState = null;
+        this.lastStep = null;
+
+        this.bindInteractions();
+      }
+
+      bindInteractions() {
+        this.svg.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.12 : 0.89;
+          this.zoomBy(factor);
+        }, { passive: false });
+
+        this.svg.addEventListener('pointerdown', (e) => {
+          const nodeGroup = e.target.closest('.rag-node-group');
+          const pt = this.clientToSvg(e.clientX, e.clientY);
+
+          if (nodeGroup) {
+            const key = nodeGroup.getAttribute('data-node-id');
+            this.draggingNodeKey = key;
+            const pos = this.nodePositions[key] || { x: 0, y: 0 };
+            this.dragOffset = {
+              x: (pt.x - this.transform.x) / this.transform.scale - pos.x,
+              y: (pt.y - this.transform.y) / this.transform.scale - pos.y
+            };
+            this.dragMoved = false;
+            nodeGroup.setPointerCapture(e.pointerId);
+            return;
+          }
+
+          this.isPanning = true;
+          this.panStart = { x: pt.x - this.transform.x, y: pt.y - this.transform.y };
+        });
+
+        this.svg.addEventListener('pointermove', (e) => {
+          const pt = this.clientToSvg(e.clientX, e.clientY);
+          if (this.draggingNodeKey) {
+            this.dragMoved = true;
+            this.nodePositions[this.draggingNodeKey] = {
+              x: Math.max(60, Math.min(840, (pt.x - this.transform.x) / this.transform.scale - this.dragOffset.x)),
+              y: Math.max(65, Math.min(545, (pt.y - this.transform.y) / this.transform.scale - this.dragOffset.y))
+            };
+            if (this.lastSystemState) {
+              this.render(this.lastSystemState, this.lastStep, false);
+            }
+            return;
+          }
+
+          if (this.isPanning) {
+            this.transform.x = pt.x - this.panStart.x;
+            this.transform.y = pt.y - this.panStart.y;
+            this.applyTransform();
+          }
+        });
+
+        const endPointer = () => {
+          if (this.draggingNodeKey) {
+            const key = this.draggingNodeKey;
+            this.draggingNodeKey = null;
+            if (!this.dragMoved) {
+              const [type, idxStr] = key.split('-');
+              const index = Number(idxStr);
+              if (this.selectedNode && this.selectedNode.type === type && this.selectedNode.index === index) {
+                this.selectedNode = null;
+              } else {
+                this.selectedNode = { type, index };
+              }
+              this.onSelectNode(this.selectedNode);
+              if (this.lastSystemState) this.render(this.lastSystemState, this.lastStep, false);
+            }
+          }
+          this.isPanning = false;
+        };
+
+        this.svg.addEventListener('pointerup', endPointer);
+        this.svg.addEventListener('pointercancel', endPointer);
+      }
+
+      clientToSvg(clientX, clientY) {
+        const rect = this.svg.getBoundingClientRect();
+        const scaleX = 900 / (rect.width || 900);
+        const scaleY = 620 / (rect.height || 620);
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      }
+
+      zoomBy(factor) {
+        const nextScale = Math.max(0.45, Math.min(2.4, this.transform.scale * factor));
+        const cx = 450;
+        const cy = 300;
+        this.transform.x = cx - (cx - this.transform.x) * (nextScale / this.transform.scale);
+        this.transform.y = cy - (cy - this.transform.y) * (nextScale / this.transform.scale);
+        this.transform.scale = nextScale;
+        this.applyTransform();
+      }
+
+      resetView() {
+        this.transform = { x: 0, y: 0, scale: 1 };
+        this.applyTransform();
+      }
+
+      applyTransform() {
+        this.viewport.setAttribute(
+          'transform',
+          `translate(${this.transform.x.toFixed(1)}, ${this.transform.y.toFixed(1)}) scale(${this.transform.scale.toFixed(3)})`
+        );
+      }
+
+      computeDefaultLayout(systemState, forceReset = false) {
+        if (!systemState) return;
+        const n = systemState.processes.length;
+        const m = systemState.resources.length;
+        const hasAllKeys =
+          Array.from({ length: n }, (_, i) => `P-${i}`).every(k => Boolean(this.nodePositions[k])) &&
+          Array.from({ length: m }, (_, j) => `R-${j}`).every(k => Boolean(this.nodePositions[k]));
+
+        if (forceReset || !hasAllKeys) {
+          const opt = GraphLayoutOptimizer.computeBestLayout(systemState, this.layoutMode, this.showClaims);
+          this.nodePositions = opt.positions;
+        }
+      }
+
+      rectBorderPoint(cx, cy, w, h, tx, ty) {
+        const dx = tx - cx;
+        const dy = ty - cy;
+        if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return { x: cx, y: cy };
+        const hw = w / 2 + 4;
+        const hh = h / 2 + 4;
+        const scaleX = Math.abs(dx) > 0 ? hw / Math.abs(dx) : Infinity;
+        const scaleY = Math.abs(dy) > 0 ? hh / Math.abs(dy) : Infinity;
+        const t = Math.min(scaleX, scaleY);
+        return { x: cx + dx * t, y: cy + dy * t };
+      }
+
+      circleBorderPoint(cx, cy, r, tx, ty) {
+        const dx = tx - cx;
+        const dy = ty - cy;
+        const d = Math.hypot(dx, dy) || 1;
+        return { x: cx + (dx / d) * r, y: cy + (dy / d) * r };
+      }
+
+      computeObstacleDeflection(sx, sy, ex, ey, obstacles) {
+        const dx = ex - sx;
+        const dy = ey - sy;
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len;
+        const uy = dy / len;
+        const nx = -uy;
+        const ny = ux;
+
+        let extraOffset = 0;
+        for (const obs of obstacles) {
+          const vx = obs.x - sx;
+          const vy = obs.y - sy;
+          const proj = vx * ux + vy * uy;
+          if (proj > 35 && proj < len - 35) {
+            const signedDist = vx * nx + vy * ny;
+            const clearance = obs.radius + 24;
+            if (Math.abs(signedDist) < clearance) {
+              const pushDir = signedDist >= 0 ? -1 : 1;
+              const mag = (clearance - Math.abs(signedDist)) * 1.45;
+              if (Math.abs(mag) > Math.abs(extraOffset)) {
+                extraOffset = pushDir * mag;
+              }
+            }
+          }
+        }
+        return extraOffset;
+      }
+
+      render(systemState, step, autoInitMissing = true) {
+        this.lastSystemState = systemState;
+        this.lastStep = step;
+
+        const n = systemState.processes.length;
+        const m = systemState.resources.length;
+        if (autoInitMissing) this.computeDefaultLayout(systemState, false);
+
+        const derived = BankerEngine.validateAndDerive(systemState);
+        const allocation = step ? step.allocation : systemState.allocation;
+        const need = step ? step.need : derived.need;
+        const finish = step ? step.finish : Array(n).fill(false);
+        const edgeHighlights = (step && step.edgeHighlights) || {};
+        const activeProc = step ? step.activeProcess : null;
+        const blockedProcs = new Set((step && step.blockedProcesses) || []);
+        const deadlockedProcs = new Set((step && step.deadlockedProcesses) || []);
+
+        const requests = (step && step.requests)
+          ? step.requests
+          : systemState.pendingRequests || Array.from({ length: n }, () => Array(m).fill(0));
+
+        this.edgesLayer.innerHTML = '';
+        this.nodesLayer.innerHTML = '';
+
+        // Compute Resource Rectangle dimensions & individual instance dot coordinates
+        const resGeometry = [];
+        for (let j = 0; j < m; j++) {
+          const total = Math.max(1, systemState.resources[j].total);
+          const cols = Math.min(5, Math.max(2, Math.ceil(Math.sqrt(total))));
+          const rows = Math.ceil(total / cols);
+          const dotSpacing = 21;
+          const boxW = Math.max(92, cols * dotSpacing + 28);
+          const boxH = Math.max(66, rows * dotSpacing + 34);
+          const center = this.nodePositions[`R-${j}`];
+
+          const dots = [];
+          for (let d = 0; d < total; d++) {
+            const rIdx = Math.floor(d / cols);
+            const cIdx = d % cols;
+            const rowCount = rIdx === rows - 1 ? (total - rIdx * cols) : cols;
+            const startX = center.x - ((rowCount - 1) * dotSpacing) / 2;
+            const startY = center.y - ((rows - 1) * dotSpacing) / 2 + 6;
+            dots.push({
+              dotIndex: d,
+              x: startX + cIdx * dotSpacing,
+              y: startY + rIdx * dotSpacing,
+              holderProc: null
+            });
+          }
+
+          let cursor = 0;
+          for (let i = 0; i < n; i++) {
+            const count = allocation[i] ? (allocation[i][j] || 0) : 0;
+            for (let k = 0; k < count && cursor < total; k++) {
+              dots[cursor].holderProc = i;
+              cursor++;
+            }
+          }
+
+          resGeometry.push({
+            index: j,
+            center,
+            boxW,
+            boxH,
+            dots,
+            availCount: total - cursor,
+            totalCount: total
+          });
+        }
+
+        const isIncident = (pIdx, rIdx) => {
+          if (!this.selectedNode) return true;
+          if (this.selectedNode.type === 'P') return this.selectedNode.index === pIdx;
+          if (this.selectedNode.type === 'R') return this.selectedNode.index === rIdx;
+          return true;
+        };
+
+        const activeSegments = [];
+
+        // 1. RENDER EDGES WITH SYMMETRIC BIDIRECTIONAL OFFSET & OBSTACLE AVOIDANCE
+        // A. Claim Edges (Dashed: Process -> Resource)
+        if (this.showClaims) {
+          for (let i = 0; i < n; i++) {
+            if (finish[i]) continue;
+            for (let j = 0; j < m; j++) {
+              const remNeed = need[i] ? (need[i][j] || 0) : 0;
+              const reqVal = requests[i] ? (requests[i][j] || 0) : 0;
+              if (remNeed > 0 && reqVal === 0) {
+                const pPos = this.nodePositions[`P-${i}`];
+                const rGeo = resGeometry[j];
+                const hasOpposite = allocation[i] && allocation[i][j] > 0;
+                const startPt = this.circleBorderPoint(pPos.x, pPos.y, 27, rGeo.center.x, rGeo.center.y);
+                const endPt = this.rectBorderPoint(rGeo.center.x, rGeo.center.y, rGeo.boxW, rGeo.boxH, pPos.x, pPos.y);
+                const obstacles = this.collectObstacles(i, j, n, m, resGeometry);
+                const baseCurve = hasOpposite ? -24 : 0;
+                const deflect = this.computeObstacleDeflection(startPt.x, startPt.y, endPt.x, endPt.y, obstacles);
+
+                const edgeKey = `claim-${i}-${j}`;
+                const hl = edgeHighlights[edgeKey];
+                const dimmed = !isIncident(i, j);
+                activeSegments.push({ p1: pPos, p2: rGeo.center });
+
+                this.drawCurvedArrow({
+                  sx: startPt.x, sy: startPt.y,
+                  ex: endPt.x, ey: endPt.y,
+                  curveOffset: baseCurve + deflect,
+                  cssClass: `rag-edge claim ${hl || ''} ${dimmed ? 'dimmed' : ''}`,
+                  marker: hl === 'safe-highlight' ? 'arrow-safe' : (hl === 'rejected' ? 'arrow-rejected' : 'arrow-claim'),
+                  label: `Need:${remNeed}`
+                });
+              }
+            }
+          }
+        }
+
+        // B. Request Edges (Solid: Process -> Resource)
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < m; j++) {
+            let reqVal = requests[i] ? (requests[i][j] || 0) : 0;
+            if (step && step.tempRequestVec && step.tempRequestVec.procIdx === i) {
+              reqVal = step.tempRequestVec.vec[j] || 0;
+            }
+            if (reqVal > 0) {
+              const pPos = this.nodePositions[`P-${i}`];
+              const rGeo = resGeometry[j];
+              const hasOpposite = allocation[i] && allocation[i][j] > 0;
+              const startPt = this.circleBorderPoint(pPos.x, pPos.y, 27, rGeo.center.x, rGeo.center.y);
+              const endPt = this.rectBorderPoint(rGeo.center.x, rGeo.center.y, rGeo.boxW, rGeo.boxH, pPos.x, pPos.y);
+              const obstacles = this.collectObstacles(i, j, n, m, resGeometry);
+              const baseCurve = hasOpposite ? -22 : 0;
+              const deflect = this.computeObstacleDeflection(startPt.x, startPt.y, endPt.x, endPt.y, obstacles);
+
+              const edgeKey = `req-${i}-${j}`;
+              const hl = edgeHighlights[edgeKey] || 'request';
+              const dimmed = !isIncident(i, j);
+              activeSegments.push({ p1: pPos, p2: rGeo.center });
+
+              this.drawCurvedArrow({
+                sx: startPt.x, sy: startPt.y,
+                ex: endPt.x, ey: endPt.y,
+                curveOffset: baseCurve + deflect,
+                cssClass: `rag-edge ${hl} ${dimmed ? 'dimmed' : ''}`,
+                marker: hl === 'safe-highlight' ? 'arrow-safe' : (hl === 'rejected' || hl === 'deadlock' ? 'arrow-rejected' : 'arrow-request'),
+                label: `Req:${reqVal}`
+              });
+            }
+          }
+        }
+
+        // C. Assignment Edges (Solid: Individual Resource Instance Dot -> Process)
+        for (let j = 0; j < m; j++) {
+          const rGeo = resGeometry[j];
+          rGeo.dots.forEach((dot) => {
+            if (dot.holderProc !== null) {
+              const i = dot.holderProc;
+              const pPos = this.nodePositions[`P-${i}`];
+              const hasForward = (requests[i] && requests[i][j] > 0) || (this.showClaims && !finish[i] && need[i] && need[i][j] > 0);
+              const startPt = this.circleBorderPoint(dot.x, dot.y, 6.5, pPos.x, pPos.y);
+              const endPt = this.circleBorderPoint(pPos.x, pPos.y, 28, dot.x, dot.y);
+              const obstacles = this.collectObstacles(i, j, n, m, resGeometry);
+              const baseCurve = (hasForward ? 20 : 0) + (dot.dotIndex % 3 - 1) * 7;
+              const deflect = this.computeObstacleDeflection(startPt.x, startPt.y, endPt.x, endPt.y, obstacles);
+
+              const edgeKey = `assign-${j}-${i}`;
+              const hl = edgeHighlights[edgeKey] || 'assigned';
+              const dimmed = !isIncident(i, j);
+              activeSegments.push({ p1: rGeo.center, p2: pPos });
+
+              this.drawCurvedArrow({
+                sx: startPt.x, sy: startPt.y,
+                ex: endPt.x, ey: endPt.y,
+                curveOffset: baseCurve + deflect,
+                cssClass: `rag-edge ${hl} ${dimmed ? 'dimmed' : ''}`,
+                marker: hl === 'safe-highlight' ? 'arrow-safe' : (hl === 'deadlock' ? 'arrow-rejected' : 'arrow-assigned')
+              });
+            }
+          });
+        }
+
+        // Update live crossing counter
+        if (this.onCrossingUpdate) {
+          const uniqueSegs = [];
+          const seenPairs = new Set();
+          activeSegments.forEach(s => {
+            const k = `${Math.round(s.p1.x)},${Math.round(s.p1.y)}-${Math.round(s.p2.x)},${Math.round(s.p2.y)}`;
+            const rk = `${Math.round(s.p2.x)},${Math.round(s.p2.y)}-${Math.round(s.p1.x)},${Math.round(s.p1.y)}`;
+            if (!seenPairs.has(k) && !seenPairs.has(rk)) {
+              seenPairs.add(k);
+              uniqueSegs.push(s);
+            }
+          });
+          this.onCrossingUpdate(GraphLayoutOptimizer.countSegmentCrossings(uniqueSegs));
+        }
+
+        // 2. RENDER RESOURCE RECTANGLES & INSTANCE DOTS
+        resGeometry.forEach((rGeo) => {
+          const j = rGeo.index;
+          const res = systemState.resources[j];
+          const isSelected = this.selectedNode && this.selectedNode.type === 'R' && this.selectedNode.index === j;
+          const g = this.createSvgEl('g', {
+            class: 'rag-node-group',
+            'data-node-id': `R-${j}`
+          });
+
+          const x = rGeo.center.x - rGeo.boxW / 2;
+          const y = rGeo.center.y - rGeo.boxH / 2;
+
+          g.appendChild(this.createSvgEl('rect', {
+            x, y,
+            width: rGeo.boxW,
+            height: rGeo.boxH,
+            rx: 8,
+            fill: '#121821',
+            stroke: isSelected ? '#38bdf8' : '#334155',
+            'stroke-width': isSelected ? 2.5 : 1.6
+          }));
+
+          const titleText = this.createSvgEl('text', {
+            x: rGeo.center.x,
+            y: y + 15,
+            'text-anchor': 'middle',
+            fill: '#f1f5f9',
+            'font-family': 'IBM Plex Mono, monospace',
+            'font-size': '11.5',
+            'font-weight': '600'
+          });
+          titleText.textContent = `${res.name} (${rGeo.availCount}/${rGeo.totalCount})`;
+          g.appendChild(titleText);
+
+          rGeo.dots.forEach((dot) => {
+            const isAllocated = dot.holderProc !== null;
+            const dotEl = this.createSvgEl('circle', {
+              cx: dot.x,
+              cy: dot.y,
+              r: 6.2,
+              class: `inst-dot ${isAllocated ? 'allocated' : 'available'}`,
+              fill: isAllocated ? '#38bdf8' : 'rgba(16, 185, 129, 0.2)',
+              stroke: isAllocated ? '#bae6fd' : '#10b981',
+              'stroke-width': 1.6
+            });
+            g.appendChild(dotEl);
+          });
+
+          this.nodesLayer.appendChild(g);
+        });
+
+        // 3. RENDER PROCESS CIRCLES
+        for (let i = 0; i < n; i++) {
+          const proc = systemState.processes[i];
+          const pos = this.nodePositions[`P-${i}`];
+          const isSelected = this.selectedNode && this.selectedNode.type === 'P' && this.selectedNode.index === i;
+          const isFinished = finish[i];
+          const isActive = activeProc === i;
+          const isDeadlocked = deadlockedProcs.has(i);
+          const isBlocked = blockedProcs.has(i);
+
+          let strokeColor = '#64748b';
+          let fillColor = '#18202c';
+          let badgeText = 'READY';
+
+          if (isDeadlocked) {
+            strokeColor = '#f43f5e';
+            fillColor = 'rgba(244, 63, 94, 0.18)';
+            badgeText = 'DEADLOCK';
+          } else if (isBlocked) {
+            strokeColor = '#f59e0b';
+            fillColor = 'rgba(245, 158, 11, 0.16)';
+            badgeText = 'BLOCKED';
+          } else if (isFinished) {
+            strokeColor = '#10b981';
+            fillColor = 'rgba(16, 185, 129, 0.16)';
+            badgeText = 'DONE';
+          } else if (isActive) {
+            strokeColor = '#f59e0b';
+            fillColor = 'rgba(245, 158, 11, 0.22)';
+            badgeText = 'ACTIVE';
+          } else if (isSelected) {
+            strokeColor = '#38bdf8';
+          }
+
+          const g = this.createSvgEl('g', {
+            class: 'rag-node-group',
+            'data-node-id': `P-${i}`
+          });
+
+          g.appendChild(this.createSvgEl('circle', {
+            cx: pos.x,
+            cy: pos.y,
+            r: 31,
+            class: 'proc-halo',
+            fill: 'none',
+            stroke: strokeColor,
+            'stroke-width': isActive || isSelected ? 2 : 0,
+            opacity: isActive || isSelected ? 0.65 : 0
+          }));
+
+          g.appendChild(this.createSvgEl('circle', {
+            cx: pos.x,
+            cy: pos.y,
+            r: 25,
+            fill: fillColor,
+            stroke: strokeColor,
+            'stroke-width': 2.2
+          }));
+
+          const label = this.createSvgEl('text', {
+            x: pos.x,
+            y: pos.y + 4,
+            'text-anchor': 'middle',
+            fill: '#f1f5f9',
+            'font-family': 'IBM Plex Mono, monospace',
+            'font-size': '13',
+            'font-weight': '600'
+          });
+          label.textContent = proc.name;
+          g.appendChild(label);
+
+          const tag = this.createSvgEl('text', {
+            x: pos.x,
+            y: pos.y - 33,
+            'text-anchor': 'middle',
+            fill: strokeColor,
+            'font-family': 'IBM Plex Mono, monospace',
+            'font-size': '9.5',
+            'font-weight': '600'
+          });
+          tag.textContent = badgeText;
+          g.appendChild(tag);
+
+          this.nodesLayer.appendChild(g);
+        }
+      }
+
+      collectObstacles(skipP, skipR, n, m, resGeometry) {
+        const list = [];
+        for (let i = 0; i < n; i++) {
+          if (i === skipP) continue;
+          const pos = this.nodePositions[`P-${i}`];
+          if (pos) list.push({ x: pos.x, y: pos.y, radius: 28 });
+        }
+        for (let j = 0; j < m; j++) {
+          if (j === skipR) continue;
+          const rGeo = resGeometry[j];
+          if (rGeo) list.push({ x: rGeo.center.x, y: rGeo.center.y, radius: Math.max(rGeo.boxW, rGeo.boxH) / 2 });
+        }
+        return list;
+      }
+
+      drawCurvedArrow({ sx, sy, ex, ey, curveOffset, cssClass, marker, label }) {
+        const dx = ex - sx;
+        const dy = ey - sy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+
+        const cx = (sx + ex) / 2 + nx * curveOffset;
+        const cy = (sy + ey) / 2 + ny * curveOffset;
+
+        const path = this.createSvgEl('path', {
+          d: `M ${sx.toFixed(1)} ${sy.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`,
+          class: cssClass,
+          'marker-end': `url(#${marker})`
+        });
+        this.edgesLayer.appendChild(path);
+
+        if (label) {
+          const lx = (sx + 2 * cx + ex) / 4;
+          const ly = (sy + 2 * cy + ey) / 4 - 4;
+          const txt = this.createSvgEl('text', {
+            x: lx.toFixed(1),
+            y: ly.toFixed(1),
+            'text-anchor': 'middle',
+            fill: '#94a3b8',
+            'font-family': 'IBM Plex Mono, monospace',
+            'font-size': '9.5'
+          });
+          txt.textContent = label;
+          this.edgesLayer.appendChild(txt);
+        }
+      }
+
+      createSvgEl(tag, attrs) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, String(v));
+        }
+        return el;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 7: AUTOMATED TEST SUITE
+     * =========================================================================
+     */
+    class TestSuite {
+      static runAll() {
+        const tests = [
+          {
+            name: '1. Need & Available Matrix Derivation',
+            fn: () => {
+              const res = BankerEngine.validateAndDerive(PRESETS.classic_safe);
+              if (!res.valid) throw new Error('Expected valid state');
+              if (JSON.stringify(res.available) !== JSON.stringify([3, 3, 2])) {
+                throw new Error(`Available mismatch: got ${res.available}`);
+              }
+              if (JSON.stringify(res.need[0]) !== JSON.stringify([7, 4, 3])) {
+                throw new Error(`Need[P0] mismatch: got ${res.need[0]}`);
+              }
+            }
+          },
+          {
+            name: '2. Classic Safe State Sequence Generation',
+            fn: () => {
+              const out = BankerEngine.generateSafetyTrace(PRESETS.classic_safe);
+              if (!out.isSafe) throw new Error('Expected SAFE state');
+              if (JSON.stringify(out.safeSequence) !== JSON.stringify(['P1', 'P3', 'P4', 'P0', 'P2'])) {
+                throw new Error(`Unexpected sequence: ${out.safeSequence}`);
+              }
+            }
+          },
+          {
+            name: '3. Unsafe State Detection (No Safe Sequence)',
+            fn: () => {
+              const out = BankerEngine.generateSafetyTrace(PRESETS.unsafe_not_deadlock);
+              if (out.isSafe) throw new Error('Expected UNSAFE state');
+              if (out.safeSequence.length !== 0) throw new Error('Expected empty safe sequence');
+            }
+          },
+          {
+            name: '4. Resource Request Approval & Commit',
+            fn: () => {
+              const reqOut = BankerEngine.generateRequestTrace(PRESETS.classic_safe, 1, [1, 0, 2]);
+              if (!reqOut.approved) throw new Error('Expected request [1, 0, 2] for P1 to be approved');
+              const derivedAfter = BankerEngine.validateAndDerive(reqOut.newState);
+              if (JSON.stringify(derivedAfter.available) !== JSON.stringify([2, 3, 0])) {
+                throw new Error(`Expected Available [2,3,0], got ${derivedAfter.available}`);
+              }
+            }
+          },
+          {
+            name: '5. Unsafe Request Rejection & Exact Rollback',
+            fn: () => {
+              const reqOut = BankerEngine.generateRequestTrace(PRESETS.request_rejection, 0, [0, 2, 0]);
+              if (reqOut.approved || reqOut.reason !== 'UNSAFE_STATE') {
+                throw new Error('Expected UNSAFE_STATE rejection');
+              }
+              const lastStep = reqOut.steps[reqOut.steps.length - 1];
+              if (JSON.stringify(lastStep.available) !== JSON.stringify([2, 3, 0])) {
+                throw new Error('Rollback failed to restore original Available [2, 3, 0]');
+              }
+            }
+          },
+          {
+            name: '6. Request Exceeding Need Validation Error',
+            fn: () => {
+              const reqOut = BankerEngine.generateRequestTrace(PRESETS.classic_safe, 1, [2, 0, 0]);
+              if (reqOut.approved || reqOut.reason !== 'EXCEEDS_NEED') {
+                throw new Error('Expected EXCEEDS_NEED rejection');
+              }
+            }
+          },
+          {
+            name: '7. Multi-Instance Cycle Resolves Without Deadlock',
+            fn: () => {
+              const det = BankerEngine.generateDetectionTrace(PRESETS.multi_instance_cycle);
+              if (det.deadlocked) throw new Error('Multi-instance cycle should NOT deadlock');
+            }
+          },
+          {
+            name: '8. Actual Deadlock Detection & 4 Necessary Conditions',
+            fn: () => {
+              const det = BankerEngine.generateDetectionTrace(PRESETS.actual_deadlock);
+              if (!det.deadlocked || det.deadlockedProcesses.length !== 3) {
+                throw new Error('Expected all 3 processes in Example D to be deadlocked');
+              }
+              const conds = BankerEngine.analyzeConditions(PRESETS.actual_deadlock);
+              if (!conds.mutualExclusion.holds || !conds.holdAndWait.holds || !conds.noPreemption.holds || !conds.circularWait.holds) {
+                throw new Error('Expected all 4 necessary conditions to hold');
+              }
+            }
+          },
+          {
+            name: '9. Crossing-Minimization Layout Produces 0 Crossings on Cycles',
+            fn: () => {
+              const opt = GraphLayoutOptimizer.computeBestLayout(PRESETS.actual_deadlock, 'auto', false);
+              if (opt.crossings !== 0) {
+                throw new Error(`Expected 0 crossings for cyclic deadlock graph, got ${opt.crossings}`);
+              }
+            }
+          }
+        ];
+
+        return tests.map((t) => {
+          try {
+            t.fn();
+            return { name: t.name, passed: true, message: 'PASS' };
+          } catch (err) {
+            return { name: t.name, passed: false, message: err.message };
+          }
+        });
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODULE 8: MAIN APPLICATION COORDINATOR & UI BINDINGS
+     * =========================================================================
+     */
+    class DeadlockLabApp {
+      constructor() {
+        this.state = BankerEngine.clone(PRESETS.classic_safe);
+        this.state.allowPreemption = false;
+        this.mode = 'banker';
+        this.requestForm = { procIdx: 1, vec: [1, 0, 2] };
+
+        this.rag = new RAGRenderer(
+          document.getElementById('rag-svg'),
+          (selectedNode) => this.renderInspector(selectedNode),
+          (crossings) => this.updateCrossingBadge(crossings)
+        );
+        this.animator = new GSAPAnimator();
+        this.sim = new SimulationController(
+          (step, idx, total) => this.onSimulationStep(step, idx, total),
+          (isPlaying) => this.onPlayStateChange(isPlaying)
+        );
+
+        this.wizardStep = 1;
+        this.wizardDraft = null;
+
+        this.bindUI();
+        this.loadPreset('classic_safe');
+      }
+
+      bindUI() {
+        document.getElementById('preset-selector').addEventListener('change', (e) => {
+          this.loadPreset(e.target.value);
+        });
+
+        document.querySelectorAll('.mode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            this.mode = btn.getAttribute('data-mode');
+            document.getElementById('right-mode-tag').textContent = btn.textContent.toUpperCase();
+            this.renderModeContext();
+            this.recomputeSimulation(false);
+          });
+        });
+
+        document.getElementById('btn-toggle-left').addEventListener('click', () => {
+          document.getElementById('workspace').classList.toggle('left-collapsed');
+        });
+
+        document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = btn.getAttribute('data-mobile-tab');
+            document.querySelectorAll('.mobile-tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            document.querySelectorAll('.workspace .panel').forEach(p => p.classList.remove('mobile-active'));
+            document.getElementById(`panel-${target}`).classList.add('mobile-active');
+          });
+        });
+
+        document.getElementById('btn-add-proc').addEventListener('click', () => this.addProcess());
+        document.getElementById('btn-rem-proc').addEventListener('click', () => this.removeProcess());
+        document.getElementById('btn-add-res').addEventListener('click', () => this.addResource());
+        document.getElementById('btn-rem-res').addEventListener('click', () => this.removeResource());
+
+        document.getElementById('layout-mode-select').addEventListener('change', (e) => {
+          this.rag.layoutMode = e.target.value;
+          this.rag.computeDefaultLayout(this.state, true);
+          this.rag.render(this.state, this.sim.getCurrentStep(), false);
+        });
+
+        document.getElementById('btn-toggle-claims').addEventListener('click', (e) => {
+          this.rag.showClaims = !this.rag.showClaims;
+          e.target.textContent = `Claims: ${this.rag.showClaims ? 'ON' : 'OFF'}`;
+          this.rag.computeDefaultLayout(this.state, true);
+          this.rag.render(this.state, this.sim.getCurrentStep(), false);
+        });
+
+        document.getElementById('btn-auto-layout').addEventListener('click', () => {
+          this.rag.computeDefaultLayout(this.state, true);
+          this.rag.render(this.state, this.sim.getCurrentStep(), false);
+        });
+
+        document.getElementById('btn-zoom-in').addEventListener('click', () => this.rag.zoomBy(1.18));
+        document.getElementById('btn-zoom-out').addEventListener('click', () => this.rag.zoomBy(0.84));
+        document.getElementById('btn-zoom-reset').addEventListener('click', () => this.rag.resetView());
+        document.getElementById('btn-close-inspector').addEventListener('click', () => {
+          this.rag.selectedNode = null;
+          document.getElementById('node-inspector').classList.remove('visible');
+          this.rag.render(this.state, this.sim.getCurrentStep(), false);
+        });
+
+        document.getElementById('btn-play-pause').addEventListener('click', () => this.sim.togglePlay());
+        document.getElementById('btn-next').addEventListener('click', () => this.sim.nextStep());
+        document.getElementById('btn-prev').addEventListener('click', () => this.sim.prevStep());
+        document.getElementById('btn-restart').addEventListener('click', () => this.sim.restart());
+        document.getElementById('btn-skip').addEventListener('click', () => this.sim.skipToEnd());
+        document.getElementById('speed-selector').addEventListener('change', (e) => {
+          this.sim.setSpeed(Number(e.target.value));
+        });
+
+        document.getElementById('btn-open-wizard').addEventListener('click', () => this.openWizard());
+        document.getElementById('btn-close-wizard').addEventListener('click', () => {
+          document.getElementById('wizard-modal').classList.remove('open');
+        });
+        document.getElementById('btn-wiz-prev').addEventListener('click', () => {
+          if (this.wizardStep > 1) {
+            this.wizardStep--;
+            this.renderWizard();
+          }
+        });
+        document.getElementById('btn-wiz-next').addEventListener('click', () => this.handleWizardNext());
+
+        document.getElementById('btn-open-tests').addEventListener('click', () => this.openTestsModal());
+        document.getElementById('btn-close-tests').addEventListener('click', () => {
+          document.getElementById('tests-modal').classList.remove('open');
+        });
+        document.getElementById('btn-rerun-tests').addEventListener('click', () => this.renderTestResults());
+      }
+
+      updateCrossingBadge(crossings) {
+        const badge = document.getElementById('crossing-counter-badge');
+        if (!badge) return;
+        badge.textContent = `Crossings: ${crossings}`;
+        badge.classList.toggle('nonzero', crossings > 0);
+      }
+
+      loadPreset(presetKey) {
+        const preset = PRESETS[presetKey] || PRESETS.classic_safe;
+        this.state = BankerEngine.clone(preset);
+        this.state.allowPreemption = false;
+        this.requestForm = BankerEngine.clone(preset.defaultRequest || { procIdx: 0, vec: Array(this.state.resources.length).fill(0) });
+        this.rag.selectedNode = null;
+        document.getElementById('node-inspector').classList.remove('visible');
+        this.rag.computeDefaultLayout(this.state, true);
+        this.rag.resetView();
+
+        if (presetKey === 'request_rejection') {
+          this.switchMode('request');
+        } else if (presetKey === 'actual_deadlock' || presetKey === 'multi_instance_cycle') {
+          this.switchMode('detection');
+        } else {
+          this.renderAll();
+          this.recomputeSimulation(false);
+        }
+      }
+
+      switchMode(targetMode) {
+        this.mode = targetMode;
+        document.querySelectorAll('.mode-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-mode') === targetMode);
+          if (b.getAttribute('data-mode') === targetMode) {
+            document.getElementById('right-mode-tag').textContent = b.textContent.toUpperCase();
+          }
+        });
+        this.renderAll();
+        this.recomputeSimulation(false);
+      }
+
+      addProcess() {
+        if (this.state.processes.length >= 8) return;
+        const idx = this.state.processes.length;
+        const m = this.state.resources.length;
+        this.state.processes.push({ name: `P${idx}` });
+        this.state.allocation.push(Array(m).fill(0));
+        this.state.max.push(Array(m).fill(1));
+        if (this.state.pendingRequests) this.state.pendingRequests.push(Array(m).fill(0));
+        this.rag.computeDefaultLayout(this.state, true);
+        this.renderAll();
+        this.recomputeSimulation(false);
+      }
+
+      removeProcess() {
+        if (this.state.processes.length <= 1) return;
+        this.state.processes.pop();
+        this.state.allocation.pop();
+        this.state.max.pop();
+        if (this.state.pendingRequests) this.state.pendingRequests.pop();
+        if (this.requestForm.procIdx >= this.state.processes.length) this.requestForm.procIdx = 0;
+        this.rag.computeDefaultLayout(this.state, true);
+        this.renderAll();
+        this.recomputeSimulation(false);
+      }
+
+      addResource() {
+        if (this.state.resources.length >= 6) return;
+        const idx = this.state.resources.length;
+        this.state.resources.push({ name: `R${idx}`, total: 3 });
+        this.state.allocation.forEach(r => r.push(0));
+        this.state.max.forEach(r => r.push(1));
+        if (this.state.pendingRequests) this.state.pendingRequests.forEach(r => r.push(0));
+        this.requestForm.vec.push(0);
+        this.rag.computeDefaultLayout(this.state, true);
+        this.renderAll();
+        this.recomputeSimulation(false);
+      }
+
+      removeResource() {
+        if (this.state.resources.length <= 1) return;
+        this.state.resources.pop();
+        this.state.allocation.forEach(r => r.pop());
+        this.state.max.forEach(r => r.pop());
+        if (this.state.pendingRequests) this.state.pendingRequests.forEach(r => r.pop());
+        this.requestForm.vec.pop();
+        this.rag.computeDefaultLayout(this.state, true);
+        this.renderAll();
+        this.recomputeSimulation(false);
+      }
+
+      recomputeSimulation(autoPlay = false) {
+        const derived = BankerEngine.validateAndDerive(this.state);
+        this.renderValidation(derived);
+        this.updateGlobalStatusBadge(derived);
+
+        if (!derived.valid) {
+          this.sim.loadSteps([], false);
+          return;
+        }
+
+        if (this.mode === 'banker' || this.mode === 'analysis') {
+          const trace = BankerEngine.generateSafetyTrace(this.state);
+          document.getElementById('sequence-box-title').textContent = 'Safe Sequence Progression';
+          this.sim.loadSteps(trace.steps, autoPlay);
+        } else if (this.mode === 'request') {
+          const reqTrace = BankerEngine.generateRequestTrace(this.state, this.requestForm.procIdx, this.requestForm.vec);
+          document.getElementById('sequence-box-title').textContent = 'Tentative Safe Sequence';
+          this.sim.loadSteps(reqTrace.steps, autoPlay);
+        } else if (this.mode === 'detection') {
+          const detTrace = BankerEngine.generateDetectionTrace(this.state);
+          document.getElementById('sequence-box-title').textContent = 'Completed Processes Order';
+          this.sim.loadSteps(detTrace.steps, autoPlay);
+        }
+      }
+
+      updateGlobalStatusBadge(derived) {
+        const badge = document.getElementById('global-status-badge');
+        if (!derived.valid) {
+          badge.className = 'status-badge status-deadlock';
+          badge.textContent = 'INVALID INPUT';
+          return;
+        }
+        const safety = BankerEngine.generateSafetyTrace(this.state);
+        const det = BankerEngine.generateDetectionTrace(this.state);
+
+        if (det.deadlocked) {
+          badge.className = 'status-badge status-deadlock';
+          badge.textContent = 'DEADLOCKED';
+        } else if (safety.isSafe) {
+          badge.className = 'status-badge status-safe';
+          badge.textContent = 'SAFE STATE';
+        } else {
+          badge.className = 'status-badge status-unsafe';
+          badge.textContent = 'UNSAFE STATE';
+        }
+      }
+
+      renderAll() {
+        const derived = BankerEngine.validateAndDerive(this.state);
+        this.renderValidation(derived);
+        this.renderTotalResourcesInputs();
+        this.renderAvailableDisplay(derived);
+        this.renderMatrixTable('allocation-matrix-wrap', this.state.allocation, true, 'allocation', derived);
+        this.renderMatrixTable('max-matrix-wrap', this.state.max, true, 'max', derived);
+        this.renderMatrixTable('need-matrix-wrap', derived.need, false, 'need', derived);
+        this.renderModeContext();
+      }
+
+      renderValidation(derived) {
+        const container = document.getElementById('validation-container');
+        if (derived.valid) {
+          container.innerHTML = '';
+          return;
+        }
+        container.innerHTML = `
+          <div class="validation-banner" role="alert">
+            <strong>Configuration Validation Errors:</strong>
+            ${derived.errors.map(e => `<div>• ${e}</div>`).join('')}
+          </div>
+        `;
+      }
+
+      renderTotalResourcesInputs() {
+        const wrap = document.getElementById('total-resources-inputs');
+        wrap.innerHTML = this.state.resources.map((res, j) => `
+          <div class="vec-chip">
+            <span class="lbl">${res.name}:</span>
+            <input type="number" min="1" max="15" class="mat-input" data-res-total="${j}" value="${res.total}" aria-label="Total ${res.name}" />
+          </div>
+        `).join('');
+
+        wrap.querySelectorAll('input[data-res-total]').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const j = Number(e.target.getAttribute('data-res-total'));
+            const val = parseInt(e.target.value, 10);
+            this.state.resources[j].total = Number.isNaN(val) ? 0 : val;
+            this.renderAll();
+            this.recomputeSimulation(false);
+          });
+        });
+      }
+
+      renderAvailableDisplay(derived) {
+        const wrap = document.getElementById('available-vector-display');
+        wrap.innerHTML = this.state.resources.map((res, j) => {
+          const val = derived.available[j];
+          return `
+            <div class="vec-chip">
+              <span class="lbl">${res.name}</span>
+              <span class="val" style="color:${val < 0 ? 'var(--rose)' : 'var(--emerald)'}">${val}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      renderMatrixTable(containerId, matrix, editable, kind) {
+        const wrap = document.getElementById(containerId);
+        const n = this.state.processes.length;
+        const m = this.state.resources.length;
+
+        let html = `<table class="matrix-table"><thead><tr><th>Proc</th>`;
+        for (let j = 0; j < m; j++) {
+          html += `<th>${this.state.resources[j].name}</th>`;
+        }
+        html += `</tr></thead><tbody>`;
+
+        for (let i = 0; i < n; i++) {
+          html += `<tr data-matrix-row="${i}">`;
+          if (kind === 'allocation') {
+            html += `<td><input type="text" maxlength="5" class="proc-name-input" data-proc-rename="${i}" value="${this.state.processes[i].name}" /></td>`;
+          } else {
+            html += `<td style="font-weight:600; color:var(--text-secondary);">${this.state.processes[i].name}</td>`;
+          }
+
+          for (let j = 0; j < m; j++) {
+            const val = matrix[i] ? matrix[i][j] : 0;
+            if (editable) {
+              const isInvalid =
+                !Number.isInteger(val) ||
+                val < 0 ||
+                (kind === 'allocation' && val > this.state.max[i][j]) ||
+                (kind === 'max' && val > this.state.resources[j].total);
+
+              html += `<td><input type="number" min="0" max="20" class="mat-input ${isInvalid ? 'invalid' : ''}" data-kind="${kind}" data-r="${i}" data-c="${j}" value="${val}" /></td>`;
+            } else {
+              html += `<td style="color:var(--sky); font-weight:500;">${val}</td>`;
+            }
+          }
+          html += `</tr>`;
+        }
+        html += `</tbody></table>`;
+        wrap.innerHTML = html;
+
+        if (editable) {
+          wrap.querySelectorAll('input.mat-input').forEach((inp) => {
+            inp.addEventListener('change', (e) => {
+              const r = Number(e.target.getAttribute('data-r'));
+              const c = Number(e.target.getAttribute('data-c'));
+              const k = e.target.getAttribute('data-kind');
+              const parsed = parseInt(e.target.value, 10);
+              this.state[k][r][c] = Number.isNaN(parsed) ? -1 : parsed;
+              this.renderAll();
+              this.recomputeSimulation(false);
+            });
+          });
+        }
+
+        if (kind === 'allocation') {
+          wrap.querySelectorAll('input[data-proc-rename]').forEach((inp) => {
+            inp.addEventListener('change', (e) => {
+              const idx = Number(e.target.getAttribute('data-proc-rename'));
+              const clean = e.target.value.trim() || `P${idx}`;
+              this.state.processes[idx].name = clean;
+              this.renderAll();
+              this.recomputeSimulation(false);
+            });
+          });
+        }
+      }
+
+      renderModeContext() {
+        const box = document.getElementById('mode-context-container');
+        const m = this.state.resources.length;
+        const n = this.state.processes.length;
+
+        if (this.mode === 'banker') {
+          const preset = PRESETS[document.getElementById('preset-selector').value];
+          box.innerHTML = `
+            <div class="section-box" style="border-color: rgba(56,189,248,0.35);">
+              <div class="section-box-header">
+                <span class="section-label" style="color:var(--sky);">Banker's Deadlock Avoidance</span>
+              </div>
+              <div class="section-hint">${preset ? preset.description : 'Evaluates if a safe execution sequence exists using Need = Max - Allocation.'}</div>
+            </div>
+          `;
+        } else if (this.mode === 'request') {
+          while (this.requestForm.vec.length < m) this.requestForm.vec.push(0);
+          while (this.requestForm.vec.length > m) this.requestForm.vec.pop();
+
+          box.innerHTML = `
+            <div class="section-box" style="border-color: rgba(245,158,11,0.45);">
+              <div class="section-box-header">
+                <span class="section-label" style="color:var(--amber);">Dynamic Resource Request</span>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                  <span class="section-hint">Requesting Process:</span>
+                  <select id="req-proc-select" class="ctrl-select">
+                    ${this.state.processes.map((p, idx) => `<option value="${idx}" ${idx === this.requestForm.procIdx ? 'selected' : ''}>${p.name}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="vector-pills">
+                  ${this.state.resources.map((r, j) => `
+                    <div class="vec-chip">
+                      <span class="lbl">${r.name}:</span>
+                      <input type="number" min="0" max="20" class="mat-input" data-req-idx="${j}" value="${this.requestForm.vec[j]}" />
+                    </div>
+                  `).join('')}
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn btn-amber" id="btn-sim-request" style="flex:1;">Simulate Request</button>
+                  <button class="btn btn-emerald" id="btn-commit-request" title="Simulate &amp; Apply if Safe">Commit if Safe</button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          document.getElementById('req-proc-select').addEventListener('change', (e) => {
+            this.requestForm.procIdx = Number(e.target.value);
+            this.recomputeSimulation(false);
+          });
+
+          box.querySelectorAll('input[data-req-idx]').forEach((inp) => {
+            inp.addEventListener('change', (e) => {
+              const j = Number(e.target.getAttribute('data-req-idx'));
+              const val = parseInt(e.target.value, 10);
+              this.requestForm.vec[j] = Number.isNaN(val) ? 0 : Math.max(0, val);
+              this.recomputeSimulation(false);
+            });
+          });
+
+          document.getElementById('btn-sim-request').addEventListener('click', () => {
+            this.recomputeSimulation(true);
+          });
+
+          document.getElementById('btn-commit-request').addEventListener('click', () => {
+            const res = BankerEngine.generateRequestTrace(this.state, this.requestForm.procIdx, this.requestForm.vec);
+            if (res.approved && res.newState) {
+              this.state = res.newState;
+              this.renderAll();
+              this.sim.loadSteps(res.steps, false);
+              this.sim.skipToEnd();
+            } else {
+              this.sim.loadSteps(res.steps, true);
+            }
+          });
+        } else if (this.mode === 'detection') {
+          if (!this.state.pendingRequests) {
+            const d = BankerEngine.validateAndDerive(this.state);
+            this.state.pendingRequests = d.need.map((row, idx) => (BankerEngine.vecIsZero(this.state.allocation[idx]) ? Array(m).fill(0) : [...row]));
+          }
+
+          let reqTable = `<table class="matrix-table"><thead><tr><th>Proc</th>`;
+          for (let j = 0; j < m; j++) reqTable += `<th>${this.state.resources[j].name}</th>`;
+          reqTable += `</tr></thead><tbody>`;
+          for (let i = 0; i < n; i++) {
+            reqTable += `<tr><td style="font-weight:600;">${this.state.processes[i].name}</td>`;
+            for (let j = 0; j < m; j++) {
+              const v = this.state.pendingRequests[i][j] || 0;
+              reqTable += `<td><input type="number" min="0" max="20" class="mat-input" data-det-r="${i}" data-det-c="${j}" value="${v}" /></td>`;
+            }
+            reqTable += `</tr>`;
+          }
+          reqTable += `</tbody></table>`;
+
+          box.innerHTML = `
+            <div class="section-box" style="border-color: rgba(244,63,94,0.4);">
+              <div class="section-box-header">
+                <span class="section-label" style="color:var(--rose);">Deadlock Detection (Request Matrix)</span>
+              </div>
+              <div class="section-hint" style="margin-bottom:8px;">
+                Unlike Banker's Avoidance (which checks worst-case Max Need), Detection checks actual outstanding <strong>Request[i]</strong> vectors.
+              </div>
+              <div class="matrix-wrapper">${reqTable}</div>
+            </div>
+          `;
+
+          box.querySelectorAll('input[data-det-r]').forEach((inp) => {
+            inp.addEventListener('change', (e) => {
+              const r = Number(e.target.getAttribute('data-det-r'));
+              const c = Number(e.target.getAttribute('data-det-c'));
+              const v = parseInt(e.target.value, 10);
+              this.state.pendingRequests[r][c] = Number.isNaN(v) ? 0 : Math.max(0, v);
+              this.rag.computeDefaultLayout(this.state, true);
+              this.recomputeSimulation(false);
+            });
+          });
+        } else if (this.mode === 'analysis') {
+          const conds = BankerEngine.analyzeConditions(this.state);
+          const items = [
+            { title: '1. Mutual Exclusion', info: conds.mutualExclusion, fix: 'Prevention: Spool or share read-only resources.' },
+            { title: '2. Hold and Wait', info: conds.holdAndWait, fix: 'Prevention: Require requesting all resources upfront.' },
+            { title: '3. No Preemption', info: conds.noPreemption, fix: 'Prevention: Preempt held resources if a new request blocks.' },
+            { title: '4. Circular Wait', info: conds.circularWait, fix: 'Prevention: Enforce strict global resource ordering (R0 < R1 < R2).' }
+          ];
+
+          box.innerHTML = `
+            <div class="section-box">
+              <div class="section-box-header">
+                <span class="section-label">4 Necessary Conditions for Deadlock</span>
+              </div>
+              <div class="section-hint" style="margin-bottom:8px;">
+                All 4 conditions must hold simultaneously for deadlock to occur. Note: In multi-instance systems, a cycle is necessary but not sufficient alone.
+              </div>
+              <div style="display:flex; flex-direction:column; gap:6px;">
+                ${items.map(it => `
+                  <div class="condition-card">
+                    <div class="condition-head">
+                      <span class="cond-name">${it.title}</span>
+                      <span class="cond-state ${it.info.holds ? 'cond-holds' : 'cond-broken'}">${it.info.holds ? 'HOLDS' : 'ABSENT'}</span>
+                    </div>
+                    <div style="font-size:11px; color:var(--text-secondary);">${it.info.detail}</div>
+                    <div style="font-size:10.5px; color:var(--sky);">${it.fix}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="section-box">
+              <div class="section-box-header">
+                <span class="section-label">Deadlock Recovery Simulator</span>
+              </div>
+              <div class="section-hint" style="margin-bottom:8px;">
+                Terminate a process (reclaiming its instances) or preempt resources to break deadlocks:
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                ${this.state.processes.map((p, idx) => `
+                  <button class="btn btn-rose" data-kill-proc="${idx}">Terminate ${p.name}</button>
+                `).join('')}
+                <button class="btn btn-emerald" id="btn-preempt-all">Preempt All Resources</button>
+              </div>
+            </div>
+          `;
+
+          box.querySelectorAll('button[data-kill-proc]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const idx = Number(btn.getAttribute('data-kill-proc'));
+              const mCount = this.state.resources.length;
+              this.state.allocation[idx] = Array(mCount).fill(0);
+              this.state.max[idx] = Array(mCount).fill(0);
+              if (this.state.pendingRequests) this.state.pendingRequests[idx] = Array(mCount).fill(0);
+              this.renderAll();
+              this.recomputeSimulation(false);
+            });
+          });
+
+          document.getElementById('btn-preempt-all').addEventListener('click', () => {
+            const mCount = this.state.resources.length;
+            this.state.allocation = this.state.allocation.map(() => Array(mCount).fill(0));
+            if (this.state.pendingRequests) {
+              this.state.pendingRequests = this.state.pendingRequests.map(() => Array(mCount).fill(0));
+            }
+            this.renderAll();
+            this.recomputeSimulation(false);
+          });
+        }
+      }
+
+      onSimulationStep(step, idx, total) {
+        const counter = document.getElementById('step-counter-text');
+        const fill = document.getElementById('step-progress-fill');
+        if (total === 0 || !step) {
+          counter.textContent = '0 / 0';
+          fill.style.width = '0%';
+          return;
+        }
+
+        counter.textContent = `${idx + 1} / ${total}`;
+        const pct = total > 1 ? (idx / (total - 1)) * 100 : 100;
+        fill.style.width = `${pct}%`;
+
+        document.getElementById('tutor-step-badge').textContent = `STEP ${String(idx + 1).padStart(2, '0')}`;
+        document.getElementById('tutor-step-type').textContent = step.type.replace(/_/g, ' ');
+        document.getElementById('tutor-title').textContent = step.title;
+        document.getElementById('tutor-what').textContent = step.what;
+        document.getElementById('tutor-why').textContent = step.why;
+        document.getElementById('tutor-math').textContent = step.comparison;
+        document.getElementById('tutor-result').textContent = step.result;
+        document.getElementById('tutor-next').textContent = step.next;
+
+        const workWrap = document.getElementById('live-work-vector');
+        workWrap.innerHTML = this.state.resources.map((r, j) => `
+          <div class="vec-chip">
+            <span class="lbl">${r.name}</span>
+            <span class="val">${step.work[j]}</span>
+          </div>
+        `).join('');
+
+        const finWrap = document.getElementById('live-finish-array');
+        const dlSet = new Set(step.deadlockedProcesses || []);
+        finWrap.innerHTML = this.state.processes.map((p, i) => {
+          const done = step.finish[i];
+          const isDl = dlSet.has(i);
+          return `<span class="finish-pill ${done ? 'done' : (isDl ? 'blocked' : '')}">${p.name}: ${done ? 'true' : 'false'}</span>`;
+        }).join('');
+
+        const seqWrap = document.getElementById('live-safe-sequence');
+        if (step.safeSequence && step.safeSequence.length > 0) {
+          seqWrap.innerHTML = step.safeSequence.map(name => `<span class="seq-pill">${name}</span>`).join('<span>→</span>');
+        } else {
+          seqWrap.innerHTML = '<span class="section-hint">None yet</span>';
+        }
+
+        const histWrap = document.getElementById('execution-history-list');
+        histWrap.innerHTML = this.sim.steps.map((s, sIdx) => `
+          <div class="history-item ${sIdx === idx ? 'active' : ''}" data-jump-step="${sIdx}">
+            <span class="history-item-idx">#${String(sIdx + 1).padStart(2, '0')}</span>
+            <span class="history-item-title">${s.title}</span>
+          </div>
+        `).join('');
+
+        histWrap.querySelectorAll('.history-item').forEach((el) => {
+          el.addEventListener('click', () => {
+            this.sim.jumpToStep(Number(el.getAttribute('data-jump-step')));
+          });
+        });
+
+        const activeHistEl = histWrap.querySelector('.history-item.active');
+        if (activeHistEl) activeHistEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+        document.querySelectorAll('table.matrix-table tr[data-matrix-row]').forEach((tr) => {
+          const rIdx = Number(tr.getAttribute('data-matrix-row'));
+          tr.classList.toggle('row-highlight', step.activeProcess === rIdx);
+          tr.classList.toggle('row-finished', Boolean(step.finish[rIdx]));
+          tr.classList.toggle('row-deadlocked', dlSet.has(rIdx));
+        });
+
+        this.rag.render(this.state, step, false);
+        this.animator.animateStep(step, document.getElementById('rag-svg'));
+      }
+
+      onPlayStateChange(isPlaying) {
+        document.getElementById('play-pause-label').textContent = isPlaying ? 'Pause' : 'Play';
+      }
+
+      renderInspector(selectedNode) {
+        const box = document.getElementById('node-inspector');
+        if (!selectedNode) {
+          box.classList.remove('visible');
+          return;
+        }
+        box.classList.add('visible');
+
+        const step = this.sim.getCurrentStep();
+        const derived = BankerEngine.validateAndDerive(this.state);
+        const alloc = step ? step.allocation : this.state.allocation;
+        const need = step ? step.need : derived.need;
+
+        if (selectedNode.type === 'P') {
+          const i = selectedNode.index;
+          const p = this.state.processes[i];
+          document.getElementById('inspector-title').textContent = `Process ${p.name}`;
+          document.getElementById('inspector-body').innerHTML = `
+            <div><strong>Allocation:</strong> <span style="font-family:var(--font-mono); color:var(--sky);">${BankerEngine.formatVec(alloc[i])}</span></div>
+            <div><strong>Maximum:</strong> <span style="font-family:var(--font-mono);">${BankerEngine.formatVec(this.state.max[i])}</span></div>
+            <div><strong>Remaining Need:</strong> <span style="font-family:var(--font-mono); color:var(--amber);">${BankerEngine.formatVec(need[i])}</span></div>
+            <div><strong>Finish Status:</strong> <span style="font-family:var(--font-mono);">${step && step.finish[i] ? 'Completed (true)' : 'Pending (false)'}</span></div>
+          `;
+        } else {
+          const j = selectedNode.index;
+          const r = this.state.resources[j];
+          const avail = step ? step.available[j] : derived.available[j];
+          const holders = [];
+          for (let i = 0; i < this.state.processes.length; i++) {
+            if (alloc[i][j] > 0) holders.push(`${this.state.processes[i].name} (${alloc[i][j]})`);
+          }
+          document.getElementById('inspector-title').textContent = `Resource ${r.name}`;
+          document.getElementById('inspector-body').innerHTML = `
+            <div><strong>Total Instances:</strong> <span style="font-family:var(--font-mono);">${r.total}</span></div>
+            <div><strong>Available Dots:</strong> <span style="font-family:var(--font-mono); color:var(--emerald);">${avail}</span></div>
+            <div><strong>Held By:</strong> <span style="font-family:var(--font-mono); color:var(--sky);">${holders.length ? holders.join(', ') : 'None'}</span></div>
+          `;
+        }
+      }
+
+      openWizard() {
+        this.wizardStep = 1;
+        this.wizardDraft = {
+          numProcs: this.state.processes.length,
+          numRes: this.state.resources.length,
+          totals: this.state.resources.map(r => r.total),
+          allocation: BankerEngine.clone(this.state.allocation),
+          max: BankerEngine.clone(this.state.max)
+        };
+        document.getElementById('wizard-modal').classList.add('open');
+        this.renderWizard();
+      }
+
+      renderWizard() {
+        const body = document.getElementById('wizard-body');
+        const nextBtn = document.getElementById('btn-wiz-next');
+        const prevBtn = document.getElementById('btn-wiz-prev');
+        prevBtn.disabled = this.wizardStep === 1;
+        nextBtn.textContent = this.wizardStep === 3 ? 'Apply to Simulator' : 'Next Step';
+
+        if (this.wizardStep === 1) {
+          body.innerHTML = `
+            <div class="section-label">Step 1 of 3: Define Process &amp; Resource Counts</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+              <div class="section-box">
+                <div class="section-hint" style="margin-bottom:6px;">Number of Processes (1–8)</div>
+                <input type="number" id="wiz-procs" min="1" max="8" class="mat-input" style="width:100%;" value="${this.wizardDraft.numProcs}" />
+              </div>
+              <div class="section-box">
+                <div class="section-hint" style="margin-bottom:6px;">Number of Resource Types (1–6)</div>
+                <input type="number" id="wiz-res" min="1" max="6" class="mat-input" style="width:100%;" value="${this.wizardDraft.numRes}" />
+              </div>
+            </div>
+          `;
+        } else if (this.wizardStep === 2) {
+          body.innerHTML = `
+            <div class="section-label">Step 2 of 3: Total Resource Instances</div>
+            <div class="vector-pills">
+              ${Array.from({ length: this.wizardDraft.numRes }, (_, j) => `
+                <div class="vec-chip">
+                  <span class="lbl">R${j} Total:</span>
+                  <input type="number" min="1" max="15" class="mat-input" data-wiz-tot="${j}" value="${this.wizardDraft.totals[j] || 3}" />
+                </div>
+              `).join('')}
+            </div>
+          `;
+        } else if (this.wizardStep === 3) {
+          const n = this.wizardDraft.numProcs;
+          const m = this.wizardDraft.numRes;
+          let rows = '';
+          for (let i = 0; i < n; i++) {
+            rows += `<tr><td><strong>P${i}</strong></td>`;
+            for (let j = 0; j < m; j++) {
+              const a = (this.wizardDraft.allocation[i] && this.wizardDraft.allocation[i][j]) || 0;
+              const mx = (this.wizardDraft.max[i] && this.wizardDraft.max[i][j]) || 1;
+              rows += `
+                <td>
+                  <div style="display:flex; gap:3px; justify-content:center;">
+                    <input type="number" min="0" max="15" title="Alloc" class="mat-input" data-wiz-a="${i}-${j}" value="${a}" />
+                    <input type="number" min="0" max="15" title="Max" class="mat-input" data-wiz-m="${i}-${j}" value="${mx}" />
+                  </div>
+                </td>
+              `;
+            }
+            rows += '</tr>';
+          }
+
+          body.innerHTML = `
+            <div class="section-label">Step 3 of 3: Enter [Allocation | Max] Pairs</div>
+            <div class="section-hint">Left box = Current Allocation, Right box = Maximum Claim</div>
+            <div class="matrix-wrapper">
+              <table class="matrix-table">
+                <thead>
+                  <tr><th>Proc</th>${Array.from({ length: m }, (_, j) => `<th>R${j} (Tot:${this.wizardDraft.totals[j]})</th>`).join('')}</tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+            <div id="wiz-error"></div>
+          `;
+        }
+      }
+
+      handleWizardNext() {
+        if (this.wizardStep === 1) {
+          const np = Math.max(1, Math.min(8, parseInt(document.getElementById('wiz-procs').value, 10) || 3));
+          const nr = Math.max(1, Math.min(6, parseInt(document.getElementById('wiz-res').value, 10) || 3));
+          this.wizardDraft.numProcs = np;
+          this.wizardDraft.numRes = nr;
+          while (this.wizardDraft.totals.length < nr) this.wizardDraft.totals.push(3);
+          this.wizardDraft.totals.length = nr;
+          this.wizardStep = 2;
+          this.renderWizard();
+        } else if (this.wizardStep === 2) {
+          document.querySelectorAll('input[data-wiz-tot]').forEach((inp) => {
+            const j = Number(inp.getAttribute('data-wiz-tot'));
+            this.wizardDraft.totals[j] = Math.max(1, parseInt(inp.value, 10) || 1);
+          });
+          const n = this.wizardDraft.numProcs;
+          const m = this.wizardDraft.numRes;
+          this.wizardDraft.allocation = Array.from({ length: n }, (_, i) =>
+            Array.from({ length: m }, (_, j) => (this.wizardDraft.allocation[i] && this.wizardDraft.allocation[i][j]) || 0)
+          );
+          this.wizardDraft.max = Array.from({ length: n }, (_, i) =>
+            Array.from({ length: m }, (_, j) => (this.wizardDraft.max[i] && this.wizardDraft.max[i][j]) || 1)
+          );
+          this.wizardStep = 3;
+          this.renderWizard();
+        } else if (this.wizardStep === 3) {
+          document.querySelectorAll('input[data-wiz-a]').forEach((inp) => {
+            const [i, j] = inp.getAttribute('data-wiz-a').split('-').map(Number);
+            this.wizardDraft.allocation[i][j] = parseInt(inp.value, 10) || 0;
+          });
+          document.querySelectorAll('input[data-wiz-m]').forEach((inp) => {
+            const [i, j] = inp.getAttribute('data-wiz-m').split('-').map(Number);
+            this.wizardDraft.max[i][j] = parseInt(inp.value, 10) || 0;
+          });
+
+          const candidate = {
+            processes: Array.from({ length: this.wizardDraft.numProcs }, (_, i) => ({ name: `P${i}` })),
+            resources: Array.from({ length: this.wizardDraft.numRes }, (_, j) => ({ name: `R${j}`, total: this.wizardDraft.totals[j] })),
+            allocation: this.wizardDraft.allocation,
+            max: this.wizardDraft.max,
+            pendingRequests: Array.from({ length: this.wizardDraft.numProcs }, () => Array(this.wizardDraft.numRes).fill(0)),
+            allowPreemption: false
+          };
+
+          const check = BankerEngine.validateAndDerive(candidate);
+          if (!check.valid) {
+            document.getElementById('wiz-error').innerHTML = `
+              <div class="validation-banner">${check.errors.map(e => `<div>• ${e}</div>`).join('')}</div>
+            `;
+            return;
+          }
+
+          this.state = candidate;
+          this.requestForm = { procIdx: 0, vec: Array(this.wizardDraft.numRes).fill(0) };
+          document.getElementById('wizard-modal').classList.remove('open');
+          this.rag.computeDefaultLayout(this.state, true);
+          this.renderAll();
+          this.recomputeSimulation(false);
+        }
+      }
+
+      openTestsModal() {
+        document.getElementById('tests-modal').classList.add('open');
+        this.renderTestResults();
+      }
+
+      renderTestResults() {
+        const results = TestSuite.runAll();
+        const passCount = results.filter(r => r.passed).length;
+        const body = document.getElementById('tests-body');
+        body.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="section-label">Verification Summary</span>
+            <span class="status-badge ${passCount === results.length ? 'status-safe' : 'status-deadlock'}">
+              ${passCount} / ${results.length} PASSED
+            </span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px;">
+            ${results.map(r => `
+              <div class="history-item" style="cursor:default;">
+                <span style="color:${r.passed ? 'var(--emerald)' : 'var(--rose)'}; font-family:var(--font-mono); font-weight:600;">
+                  [${r.passed ? 'PASS' : 'FAIL'}]
+                </span>
+                <span style="flex:1; color:var(--text-primary);">${r.name}</span>
+                ${!r.passed ? `<span style="color:var(--rose); font-size:11px;">${r.message}</span>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.deadlockLab = new DeadlockLabApp();
+    });
+  </script>
+</body>
+</html>

@@ -298,8 +298,9 @@ select.preset-select:focus, select.ctrl-select:focus { border-color: var(--sky);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   margin-bottom: 8px;
-  gap: 6px;
+  gap: 6px 8px;
 }
 
 .section-label {
@@ -458,6 +459,7 @@ svg#rag-svg:active { cursor: grabbing; }
   pointer-events: auto;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   background: rgba(18, 24, 33, 0.92);
   backdrop-filter: blur(8px);
@@ -540,6 +542,7 @@ svg#rag-svg:active { cursor: grabbing; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   z-index: 15;
 }

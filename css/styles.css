@@ -207,15 +207,15 @@ select.preset-select:focus, select.ctrl-select:focus { border-color: var(--sky);
 }
 
 .workspace.left-collapsed {
-  grid-template-columns: 0px 1fr 350px;
+  grid-template-columns: 1fr 350px;
 }
 
 .workspace.right-collapsed {
-  grid-template-columns: 340px 1fr 0px;
+  grid-template-columns: 340px 1fr;
 }
 
 .workspace.left-collapsed.right-collapsed {
-  grid-template-columns: 0px 1fr 0px;
+  grid-template-columns: 1fr;
 }
 
 .panel {
@@ -877,7 +877,10 @@ svg#rag-svg:active { cursor: grabbing; }
     width: 100%;
   }
 
-  .workspace.left-collapsed {
+  .workspace.left-collapsed,
+  .workspace.right-collapsed,
+  .workspace.left-collapsed.right-collapsed {
+    display: block;
     grid-template-columns: none;
   }
 

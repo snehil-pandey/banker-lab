@@ -16,44 +16,44 @@
   --text-secondary: #ABA89D;
   --text-muted: #7D7A70;
 
-  /* Semantic Accents — Restrained Sage, Warm Bronze, Terracotta */
-  --emerald: #7A9E7E;
-  --emerald-dim: rgba(122, 158, 126, 0.16);
-  --emerald-border: rgba(122, 158, 126, 0.42);
-  --amber: #C59B62;
-  --amber-dim: rgba(197, 155, 98, 0.16);
-  --amber-border: rgba(197, 155, 98, 0.42);
-  --sky: #8DA182;
-  --sky-dim: rgba(141, 161, 130, 0.16);
-  --sky-border: rgba(141, 161, 130, 0.44);
-  --rose: #C4746B;
-  --rose-dim: rgba(196, 116, 107, 0.16);
-  --rose-border: rgba(196, 116, 107, 0.44);
-  --rose-text: #E5B4AE;
-  --violet: #9B8FA8;
+  /* Semantic Accents — Distinct, High-Clarity Editorial Engineering Palette */
+  --emerald: #4FB477;
+  --emerald-dim: rgba(79, 180, 119, 0.16);
+  --emerald-border: rgba(79, 180, 119, 0.45);
+  --amber: #E09B3D;
+  --amber-dim: rgba(224, 155, 61, 0.16);
+  --amber-border: rgba(224, 155, 61, 0.45);
+  --sky: #56A8B5;
+  --sky-dim: rgba(86, 168, 181, 0.16);
+  --sky-border: rgba(86, 168, 181, 0.45);
+  --rose: #E06C60;
+  --rose-dim: rgba(224, 108, 96, 0.16);
+  --rose-border: rgba(224, 108, 96, 0.45);
+  --rose-text: #F5B7B1;
+  --violet: #A98FD0;
 
   /* Component & Surface Tokens */
   --hud-bg: rgba(28, 28, 25, 0.94);
   --modal-backdrop: rgba(15, 15, 13, 0.78);
   --scrollbar-thumb: #3A3A33;
   --scrollbar-thumb-hover: #4F4F46;
-  --btn-primary-bg: rgba(141, 161, 130, 0.16);
-  --btn-primary-border: rgba(141, 161, 130, 0.45);
-  --btn-primary-hover: rgba(141, 161, 130, 0.24);
+  --btn-primary-bg: rgba(86, 168, 181, 0.16);
+  --btn-primary-border: rgba(86, 168, 181, 0.45);
+  --btn-primary-hover: rgba(86, 168, 181, 0.25);
 
   /* Graph Semantic Tokens */
   --graph-grid-dot: rgba(171, 168, 157, 0.12);
   --graph-res-fill: #20201C;
   --graph-res-stroke: #46463E;
   --graph-res-text: #ECEAE2;
-  --graph-slot-free-fill: rgba(122, 158, 126, 0.20);
-  --graph-slot-free-stroke: #7A9E7E;
-  --graph-slot-alloc-fill: #8DA182;
-  --graph-slot-alloc-stroke: #C6D4BE;
+  --graph-slot-free-fill: rgba(79, 180, 119, 0.22);
+  --graph-slot-free-stroke: #4FB477;
+  --graph-slot-alloc-fill: #56A8B5;
+  --graph-slot-alloc-stroke: #B8E2E8;
   --graph-proc-fill: #23231F;
-  --graph-proc-stroke: #6E6C63;
+  --graph-proc-stroke: #7A776E;
   --graph-proc-text: #ECEAE2;
-  --graph-edge-muted: #6E6C63;
+  --graph-edge-muted: #7A776E;
   --graph-edge-label: #ABA89D;
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -80,45 +80,45 @@ html.light {
   --text-secondary: #77766D;
   --text-muted: #8C8B82;
 
-  /* Semantic Accents — Muted Sage, Warm Bronze, Terracotta */
-  --emerald: #5C7A5E;
-  --emerald-dim: rgba(92, 122, 94, 0.13);
-  --emerald-border: rgba(92, 122, 94, 0.40);
-  --amber: #A47B46;
-  --amber-dim: rgba(164, 123, 70, 0.13);
-  --amber-border: rgba(164, 123, 70, 0.40);
-  --sky: #6A7D5E;
-  --sky-dim: rgba(106, 125, 94, 0.13);
-  --sky-border: rgba(106, 125, 94, 0.42);
-  --rose: #A65B52;
-  --rose-dim: rgba(166, 91, 82, 0.13);
-  --rose-border: rgba(166, 91, 82, 0.40);
-  --rose-text: #7D3B33;
-  --violet: #7D6F8A;
+  /* Semantic Accents — Distinct, High-Clarity Editorial Engineering Palette */
+  --emerald: #2E7D52;
+  --emerald-dim: rgba(46, 125, 82, 0.13);
+  --emerald-border: rgba(46, 125, 82, 0.42);
+  --amber: #B86B11;
+  --amber-dim: rgba(184, 107, 17, 0.13);
+  --amber-border: rgba(184, 107, 17, 0.42);
+  --sky: #2A6F7B;
+  --sky-dim: rgba(42, 111, 123, 0.13);
+  --sky-border: rgba(42, 111, 123, 0.42);
+  --rose: #C0392B;
+  --rose-dim: rgba(192, 57, 43, 0.13);
+  --rose-border: rgba(192, 57, 43, 0.42);
+  --rose-text: #922B21;
+  --violet: #765898;
 
   /* Component & Surface Tokens */
   --hud-bg: rgba(255, 253, 247, 0.94);
   --modal-backdrop: rgba(48, 47, 41, 0.45);
   --scrollbar-thumb: #CCC7B8;
   --scrollbar-thumb-hover: #B5AF9E;
-  --btn-primary-bg: rgba(106, 125, 94, 0.13);
-  --btn-primary-border: rgba(106, 125, 94, 0.42);
-  --btn-primary-hover: rgba(106, 125, 94, 0.22);
+  --btn-primary-bg: rgba(42, 111, 123, 0.13);
+  --btn-primary-border: rgba(42, 111, 123, 0.42);
+  --btn-primary-hover: rgba(42, 111, 123, 0.22);
 
   /* Graph Semantic Tokens */
   --graph-grid-dot: rgba(119, 118, 109, 0.18);
   --graph-res-fill: #FFFDF7;
   --graph-res-stroke: #C4BFB0;
   --graph-res-text: #302F29;
-  --graph-slot-free-fill: rgba(92, 122, 94, 0.16);
-  --graph-slot-free-stroke: #5C7A5E;
-  --graph-slot-alloc-fill: #6A7D5E;
-  --graph-slot-alloc-stroke: #3F4D37;
+  --graph-slot-free-fill: rgba(46, 125, 82, 0.18);
+  --graph-slot-free-stroke: #2E7D52;
+  --graph-slot-alloc-fill: #2A6F7B;
+  --graph-slot-alloc-stroke: #1B4B54;
   --graph-proc-fill: #F9F7F0;
-  --graph-proc-stroke: #9C998E;
+  --graph-proc-stroke: #8A8578;
   --graph-proc-text: #302F29;
-  --graph-edge-muted: #9C998E;
-  --graph-edge-label: #77766D;
+  --graph-edge-muted: #8A8578;
+  --graph-edge-label: #6B685F;
 }
 
 *, *::before, *::after {

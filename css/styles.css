@@ -232,19 +232,11 @@ select.preset-select:focus, select.ctrl-select:focus { border-color: var(--sky);
   transition: width 0.2s ease;
 }
 .workspace.left-collapsed .panel-left {
-  border-right: none;
-  overflow: hidden;
-  min-width: 0;
-  width: 0;
-  padding: 0;
+  display: none;
 }
 
 .workspace.right-collapsed .panel-right {
-  border-left: none;
-  overflow: hidden;
-  min-width: 0;
-  width: 0;
-  padding: 0;
+  display: none;
 }
 
 .topology-actions {

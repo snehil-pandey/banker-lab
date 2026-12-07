@@ -2291,8 +2291,8 @@
             width: rGeo.boxW,
             height: rGeo.boxH,
             rx: 8,
-            fill: '#121821',
-            stroke: isSelected ? '#38bdf8' : '#334155',
+            fill: 'var(--graph-res-fill)',
+            stroke: isSelected ? 'var(--sky)' : 'var(--graph-res-stroke)',
             'stroke-width': isSelected ? 2.5 : 1.6
           }));
 
@@ -2300,7 +2300,7 @@
             x: rGeo.center.x,
             y: y + 15,
             'text-anchor': 'middle',
-            fill: '#f1f5f9',
+            fill: 'var(--graph-res-text)',
             'font-family': 'IBM Plex Mono, monospace',
             'font-size': '11.5',
             'font-weight': '600'
@@ -2315,8 +2315,8 @@
               cy: dot.y,
               r: 6.2,
               class: `inst-dot ${isAllocated ? 'allocated' : 'available'}`,
-              fill: isAllocated ? '#38bdf8' : 'rgba(16, 185, 129, 0.2)',
-              stroke: isAllocated ? '#bae6fd' : '#10b981',
+              fill: isAllocated ? 'var(--graph-slot-alloc-fill)' : 'var(--graph-slot-free-fill)',
+              stroke: isAllocated ? 'var(--graph-slot-alloc-stroke)' : 'var(--graph-slot-free-stroke)',
               'stroke-width': 1.6
             });
             g.appendChild(dotEl);
@@ -2335,28 +2335,28 @@
           const isDeadlocked = deadlockedProcs.has(i);
           const isBlocked = blockedProcs.has(i);
 
-          let strokeColor = '#64748b';
-          let fillColor = '#18202c';
+          let strokeColor = 'var(--graph-proc-stroke)';
+          let fillColor = 'var(--graph-proc-fill)';
           let badgeText = 'READY';
 
           if (isDeadlocked) {
-            strokeColor = '#f43f5e';
-            fillColor = 'rgba(244, 63, 94, 0.18)';
+            strokeColor = 'var(--rose)';
+            fillColor = 'var(--rose-dim)';
             badgeText = 'DEADLOCK';
           } else if (isBlocked) {
-            strokeColor = '#f59e0b';
-            fillColor = 'rgba(245, 158, 11, 0.16)';
+            strokeColor = 'var(--amber)';
+            fillColor = 'var(--amber-dim)';
             badgeText = 'BLOCKED';
           } else if (isFinished) {
-            strokeColor = '#10b981';
-            fillColor = 'rgba(16, 185, 129, 0.16)';
+            strokeColor = 'var(--emerald)';
+            fillColor = 'var(--emerald-dim)';
             badgeText = 'DONE';
           } else if (isActive) {
-            strokeColor = '#f59e0b';
-            fillColor = 'rgba(245, 158, 11, 0.22)';
+            strokeColor = 'var(--amber)';
+            fillColor = 'var(--amber-dim)';
             badgeText = 'ACTIVE';
           } else if (isSelected) {
-            strokeColor = '#38bdf8';
+            strokeColor = 'var(--sky)';
           }
 
           const g = this.createSvgEl('g', {
@@ -2388,7 +2388,7 @@
             x: pos.x,
             y: pos.y + 4,
             'text-anchor': 'middle',
-            fill: '#f1f5f9',
+            fill: 'var(--graph-res-text)',
             'font-family': 'IBM Plex Mono, monospace',
             'font-size': '13',
             'font-weight': '600'
@@ -2451,7 +2451,7 @@
             x: lx.toFixed(1),
             y: ly.toFixed(1),
             'text-anchor': 'middle',
-            fill: '#94a3b8',
+            fill: 'var(--graph-edge-label)',
             'font-family': 'IBM Plex Mono, monospace',
             'font-size': '9.5'
           });
@@ -3033,7 +3033,7 @@
         if (this.mode === 'banker') {
           const preset = PRESETS[document.getElementById('preset-selector').value];
           box.innerHTML = `
-            <div class="section-box" style="border-color: rgba(56,189,248,0.35);">
+            <div class="section-box" style="border-color: var(--sky-border);">
               <div class="section-box-header">
                 <span class="section-label" style="color:var(--sky);">Banker's Deadlock Avoidance</span>
               </div>
@@ -3045,7 +3045,7 @@
           while (this.requestForm.vec.length > m) this.requestForm.vec.pop();
 
           box.innerHTML = `
-            <div class="section-box" style="border-color: rgba(245,158,11,0.45);">
+            <div class="section-box" style="border-color: var(--amber-border);">
               <div class="section-box-header">
                 <span class="section-label" style="color:var(--amber);">Dynamic Resource Request</span>
               </div>
@@ -3121,7 +3121,7 @@
           reqTable += `</tbody></table>`;
 
           box.innerHTML = `
-            <div class="section-box" style="border-color: rgba(244,63,94,0.4);">
+            <div class="section-box" style="border-color: var(--rose-border);">
               <div class="section-box-header">
                 <span class="section-label" style="color:var(--rose);">Deadlock Detection (Request Matrix)</span>
               </div>

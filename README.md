@@ -6,7 +6,7 @@ I wanted something where I could change a number in the Allocation matrix and im
 
 ## Run it
 
-Open `index.html` in any modern browser. That's it.
+Try it live at **https://snehil-pandey.github.io/banker-lab/**, or open `index.html` in any modern browser. That's it.
 
 - No install, no build step, no internet connection needed.
 - The two things it depends on (the GSAP animation library and the Inter and IBM Plex Mono fonts) are saved inside `vendor/`. Nothing is loaded from a CDN, so the tool can't break because a remote file moved or changed.

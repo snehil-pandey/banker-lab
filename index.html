@@ -54,6 +54,7 @@
 
         <button class="btn" id="btn-open-wizard" title="Guided Configuration Wizard">Wizard</button>
         <button class="btn" id="btn-open-tests" title="Run Automated Algorithm Tests">Tests</button>
+        <button class="btn btn-primary" id="btn-open-docs" title="Open Documentation &amp; Learning Guide">Learn / Docs</button>
         <button class="btn btn-icon" id="btn-theme-toggle" title="Toggle Light / Dark Theme" aria-label="Toggle Light / Dark Theme">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
@@ -324,6 +325,234 @@
         <span>EXPLAIN</span>
       </button>
     </nav>
+
+    <!-- IN-APP DOCUMENTATION & LEARNING VIEW -->
+    <section class="docs-view" id="docs-view" aria-label="Documentation">
+      <aside class="docs-sidebar">
+        <div class="docs-sidebar-top">
+          <button class="btn btn-primary" id="btn-close-docs" style="width:100%;">← Back to Simulator</button>
+          <input type="search" class="docs-search-input" id="docs-search" placeholder="Search chapters &amp; glossary..." aria-label="Search documentation">
+        </div>
+        <nav class="docs-toc" id="docs-toc" aria-label="Documentation Chapters">
+          <button class="docs-toc-link active" data-doc-ch="ch-1">1. Project Overview</button>
+          <button class="docs-toc-link" data-doc-ch="ch-2">2. Understanding Deadlocks</button>
+          <button class="docs-toc-link" data-doc-ch="ch-3">3. Deadlock Handling Strategies</button>
+          <button class="docs-toc-link" data-doc-ch="ch-4">4. Banker's Algorithm</button>
+          <button class="docs-toc-link" data-doc-ch="ch-5">5. The Safety Algorithm</button>
+          <button class="docs-toc-link" data-doc-ch="ch-6">6. Resource Request Algorithm</button>
+          <button class="docs-toc-link" data-doc-ch="ch-7">7. Understanding the Simulator</button>
+          <button class="docs-toc-link" data-doc-ch="ch-8">8. How to Use Banker Lab</button>
+          <button class="docs-toc-link" data-doc-ch="ch-9">9. Terminology &amp; Glossary</button>
+          <button class="docs-toc-link" data-doc-ch="ch-10">10. Limitations &amp; Scope</button>
+          <button class="docs-toc-link" data-doc-ch="ch-11">11. Project Team</button>
+        </nav>
+      </aside>
+
+      <div class="docs-main">
+        <div class="docs-progress-track"><div class="docs-progress-fill" id="docs-progress-fill"></div></div>
+        <div class="docs-scroll" id="docs-scroll">
+          <article class="docs-article">
+
+            <div class="docs-chapter active" id="ch-1">
+              <h1>Chapter 1 — Project Overview</h1>
+              <p><strong>Banker Lab</strong> is an interactive Operating Systems educational simulator built to demonstrate <strong>deadlock avoidance using the Banker's Algorithm</strong>. Rather than treating resource allocation as static textbook matrices, it lets students and evaluators edit process claims, submit resource requests, and watch the algorithm evaluate safety one step at a time.</p>
+              <h2>Why Banker Lab Exists</h2>
+              <p>In a multiprogramming operating system, multiple processes execute concurrently and compete for finite reusable resources such as printers, memory units, files, and I/O devices. A process may hold some resources while requesting additional ones to finish its work. If the OS grants requests blindly, processes can enter a <strong>deadlocked</strong> state where none can proceed.</p>
+              <p>Textbooks typically present a single worked matrix and jump to a final safe sequence. Banker Lab bridges that gap by synchronizing three views in real time: the <strong>SYSTEM</strong> matrices, the interactive Resource Allocation <strong>GRAPH</strong>, and the <strong>EXPLAIN</strong> tutor panel.</p>
+              <h2>What You Can Learn</h2>
+              <ul>
+                <li>How <strong>Allocation</strong>, <strong>Maximum</strong>, <strong>Need</strong>, and <strong>Available</strong> vectors constrain process execution.</li>
+                <li>Why a <strong>safe state</strong> guarantees deadlock avoidance, while an <strong>unsafe state</strong> removes that guarantee.</li>
+                <li>How the <strong>Safety Algorithm</strong> constructs a safe sequence by releasing resources as processes complete.</li>
+                <li>How the <strong>Resource Request Algorithm</strong> tests tentative allocations and rolls them back if unsafe.</li>
+              </ul>
+            </div>
+
+            <div class="docs-chapter" id="ch-2">
+              <h1>Chapter 2 — Understanding Deadlocks</h1>
+              <p>A <strong>process</strong> is a program in execution that requires finite <strong>resources</strong> (such as CPU time, memory blocks, files, or I/O devices) to complete. When a process requests a resource that is currently unavailable, it must wait. A <strong>deadlock</strong> occurs when a set of processes are all waiting for resources held by other processes in the same set, so none of them can ever proceed.</p>
+              <h2>The Four Necessary Conditions</h2>
+              <p>Deadlock can occur only if all four of the following conditions hold simultaneously in the system:</p>
+              <ol>
+                <li><strong>Mutual Exclusion:</strong> At least one resource must be held in a non-sharable mode—only one process can use a given instance at a time.</li>
+                <li><strong>Hold and Wait:</strong> A process is currently holding at least one resource and waiting to acquire additional resources held by other processes.</li>
+                <li><strong>No Preemption:</strong> Resources cannot be forcibly taken away from a process; they can only be released voluntarily after the process completes.</li>
+                <li><strong>Circular Wait:</strong> A closed chain of processes exists, {P0, P1, ..., Pn}, where P0 is waiting for a resource held by P1, P1 is waiting for P2, and Pn is waiting for P0.</li>
+              </ol>
+              <p>These four conditions are directly tied to resource contention. Eliminating any single condition prevents deadlock from occurring.</p>
+            </div>
+
+            <div class="docs-chapter" id="ch-3">
+              <h1>Chapter 3 — Deadlock Handling Strategies</h1>
+              <p>Operating systems handle deadlocks using four distinct strategies:</p>
+              <table class="docs-table">
+                <thead><tr><th>Strategy</th><th>Core Idea</th><th>Trade-off</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Deadlock Prevention</strong></td><td>Design allocation rules so at least one of the four necessary conditions can never hold.</td><td>Often reduces device utilization and system throughput.</td></tr>
+                  <tr><td><strong>Deadlock Avoidance</strong></td><td>Require advance information about maximum resource needs and only grant requests that keep the system in a safe state.</td><td>Requires processes to declare maximum needs upfront.</td></tr>
+                  <tr><td><strong>Deadlock Detection</strong></td><td>Allow the system to enter a deadlock, then periodically run a detection algorithm to identify stuck processes.</td><td>Detection overhead; requires recovery afterward.</td></tr>
+                  <tr><td><strong>Deadlock Recovery</strong></td><td>Break an existing deadlock by terminating processes or preempting resources.</td><td>May lose work or require checkpointing.</td></tr>
+                </tbody>
+              </table>
+              <p><strong>Focus of Banker Lab:</strong> This project focuses on <strong>Deadlock Avoidance</strong> through the <strong>Banker's Algorithm</strong>. While the simulator also includes secondary modes for exploring detection and conditions, its primary purpose is demonstrating how an OS avoids unsafe states before granting requests.</p>
+            </div>
+
+            <div class="docs-chapter" id="ch-4">
+              <h1>Chapter 4 — Banker's Algorithm</h1>
+              <p>Proposed by Edsger Dijkstra, the Banker's Algorithm models an OS like a banker who never allocates cash in a way that leaves the bank unable to satisfy all customers' maximum credit lines.</p>
+              <h2>Core Data Structures</h2>
+              <p>For <em>n</em> processes and <em>m</em> resource types:</p>
+              <ul>
+                <li><strong>Total[j]:</strong> Total number of instances of resource type <em>j</em> in the system.</li>
+                <li><strong>Allocation[i][j]:</strong> Number of instances of resource <em>j</em> currently held by process <em>i</em>.</li>
+                <li><strong>Maximum[i][j]:</strong> Maximum number of instances of resource <em>j</em> that process <em>i</em> may ever request.</li>
+                <li><strong>Need[i][j]:</strong> Remaining instances of resource <em>j</em> that process <em>i</em> may still request to complete.</li>
+                <li><strong>Available[j]:</strong> Number of free instances of resource <em>j</em> currently available.</li>
+              </ul>
+              <div class="docs-eq">Need[i][j] = Maximum[i][j] - Allocation[i][j]</div>
+              <div class="docs-eq">Available[j] = Total[j] - Sum(Allocation[i][j] for all processes i)</div>
+              <h2>Safe vs. Unsafe States</h2>
+              <p>A system is in a <strong>safe state</strong> if there exists at least one <strong>safe sequence</strong> &lt;P<sub>i1</sub>, P<sub>i2</sub>, ..., P<sub>in</sub>&gt; such that every process can obtain its remaining <code>Need</code>, finish, and release its <code>Allocation</code> for the next process.</p>
+              <p>An <strong>unsafe state</strong> means no safe sequence exists. <em>Crucially, an unsafe state is not necessarily already deadlocked</em>—it means the OS can no longer guarantee that deadlock will be avoided if processes request their declared maximums.</p>
+            </div>
+
+            <div class="docs-chapter" id="ch-5">
+              <h1>Chapter 5 — The Safety Algorithm</h1>
+              <p>The Safety Algorithm determines whether the current system state is safe.</p>
+              <h2>Pseudocode</h2>
+              <pre class="docs-pre">1. Work = Available   (vector of length m)
+   Finish[i] = false  for all i = 0 .. n-1
+
+2. Find an index i such that:
+     Finish[i] == false
+     AND Need[i] &lt;= Work  (element-wise for all j)
+
+3. If such an i is found:
+     Work = Work + Allocation[i]
+     Finish[i] = true
+     Append Pi to safe_sequence
+     Go to step 2
+
+4. If Finish[i] == true for all i:
+     Return SAFE (with safe_sequence)
+   Else:
+     Return UNSAFE</pre>
+              <h2>Worked Example</h2>
+              <p>Consider 3 processes (P0, P1, P2) and 2 resource types (R0, R1) with <strong>Total = [5, 4]</strong>:</p>
+              <table class="docs-table">
+                <thead><tr><th>Process</th><th>Allocation (R0, R1)</th><th>Maximum (R0, R1)</th><th>Need (Max - Alloc)</th></tr></thead>
+                <tbody>
+                  <tr><td>P0</td><td>[1, 0]</td><td>[3, 2]</td><td>[2, 2]</td></tr>
+                  <tr><td>P1</td><td>[2, 1]</td><td>[3, 2]</td><td>[1, 1]</td></tr>
+                  <tr><td>P2</td><td>[1, 2]</td><td>[4, 3]</td><td>[3, 1]</td></tr>
+                </tbody>
+              </table>
+              <p><strong>Available</strong> = [5, 4] - ([1,0] + [2,1] + [1,2]) = [5, 4] - [4, 3] = <strong>[1, 1]</strong>.</p>
+              <ol>
+                <li>Initialize <code>Work = [1, 1]</code>, <code>Finish = [false, false, false]</code>.</li>
+                <li>Check P0: <code>Need[0] = [2, 2] &lt;= [1, 1]</code> is <strong>false</strong>.</li>
+                <li>Check P1: <code>Need[1] = [1, 1] &lt;= [1, 1]</code> is <strong>true</strong>. P1 runs, finishes, and releases <code>[2, 1]</code>. New <code>Work = [1, 1] + [2, 1] = [3, 2]</code>.</li>
+                <li>Check P0: <code>Need[0] = [2, 2] &lt;= [3, 2]</code> is <strong>true</strong>. P0 finishes and releases <code>[1, 0]</code>. New <code>Work = [3, 2] + [1, 0] = [4, 2]</code>.</li>
+                <li>Check P2: <code>Need[2] = [3, 1] &lt;= [4, 2]</code> is <strong>true</strong>. P2 finishes and releases <code>[1, 2]</code>. New <code>Work = [5, 4]</code>.</li>
+              </ol>
+              <p>All <code>Finish[i]</code> are true. The system is <strong>SAFE</strong> with safe sequence <strong>&lt;P1, P0, P2&gt;</strong>.</p>
+            </div>
+
+            <div class="docs-chapter" id="ch-6">
+              <h1>Chapter 6 — Resource Request Algorithm</h1>
+              <p>When process P<sub>i</sub> submits a request vector <code>Request[i]</code>, the OS runs three checks:</p>
+              <ol>
+                <li><strong>Need Check:</strong> If <code>Request[i] &lt;= Need[i]</code>, continue. Otherwise, raise an error because the process exceeded its declared maximum claim.</li>
+                <li><strong>Availability Check:</strong> If <code>Request[i] &lt;= Available</code>, continue. Otherwise, P<sub>i</sub> must <strong>wait</strong> because the resources are not currently free.</li>
+                <li><strong>Tentative Allocation &amp; Safety Check:</strong> Pretend to grant the request:
+                  <div class="docs-eq">Available = Available - Request[i]<br>Allocation[i] = Allocation[i] + Request[i]<br>Need[i] = Need[i] - Request[i]</div>
+                  Run the Safety Algorithm on this tentative state. If <strong>SAFE</strong>, permanently grant the request. If <strong>UNSAFE</strong>, roll back the tentative changes and make P<sub>i</sub> wait.
+                </li>
+              </ol>
+              <details class="docs-details">
+                <summary>Why "Unavailable" and "Unsafe" are different outcomes</summary>
+                <p>An <strong>unavailable</strong> request fails Step 2 simply because not enough free instances exist right now. An <strong>unsafe</strong> request passes Step 2 (enough free instances exist), but granting them would leave the remaining <code>Available</code> vector too small to guarantee that all processes can finish.</p>
+              </details>
+            </div>
+
+            <div class="docs-chapter" id="ch-7">
+              <h1>Chapter 7 — Understanding the Simulator</h1>
+              <h2>SYSTEM (Left Panel)</h2>
+              <p>Configure the number of processes (up to 8) and resource types (up to 6) using <code>+ Proc</code>, <code>- Proc</code>, <code>+ Res</code>, and <code>- Res</code>. Edit <strong>Total</strong>, <strong>Allocation</strong>, and <strong>Maximum</strong> directly; <strong>Available</strong> and <strong>Need</strong> are derived automatically and validated in real time.</p>
+              <h2>GRAPH (Center Panel)</h2>
+              <p>Displays processes (circles) and resource types (rectangles with individual instance dots). Solid edges show <strong>Allocated</strong> instances, amber edges show active <strong>Requests</strong>, and dashed grey edges show remaining <strong>Claim (Need)</strong>. You can drag nodes, zoom, pan, switch layout strategies, and click any node to open the Node Inspector.</p>
+              <h2>EXPLAIN (Right Panel)</h2>
+              <p>Shows the live <strong>Work</strong> vector, <strong>Finish[]</strong> status for each process, the emerging <strong>Safe Sequence</strong>, and a plain-language explanation of every step in the trace.</p>
+            </div>
+
+            <div class="docs-chapter" id="ch-8">
+              <h1>Chapter 8 — How to Use Banker Lab</h1>
+              <ol>
+                <li>Open the simulator and observe the default example (Example A) and its <strong>SAFE STATE</strong> badge.</li>
+                <li>Use <strong>+ Proc / - Proc</strong> and <strong>+ Res / - Res</strong> (or the <strong>Wizard</strong>) to set up your own system.</li>
+                <li>Enter <strong>Total</strong>, <strong>Allocation</strong>, and <strong>Maximum</strong> values; verify no red validation errors appear.</li>
+                <li>Press <strong>Play</strong> (or <strong>Next Step</strong>) in the bottom transport bar to step through the Safety Algorithm.</li>
+                <li>Watch the <strong>GRAPH</strong> highlight eligible processes and the <strong>EXPLAIN</strong> panel show vector comparisons (<code>Need[i] &lt;= Work</code>).</li>
+                <li>Switch to <strong>Resource Request</strong> mode in the top bar, select a process and request vector, and press Play to see whether the request is granted, waiting, or rolled back as unsafe.</li>
+              </ol>
+            </div>
+
+            <div class="docs-chapter" id="ch-9">
+              <h1>Chapter 9 — Terminology &amp; Glossary</h1>
+              <table class="docs-table">
+                <thead><tr><th>Term</th><th>Definition</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Process</strong></td><td>An executing program (P0, P1, ...) that holds and requests resources.</td></tr>
+                  <tr><td><strong>Resource / Instance</strong></td><td>A reusable system entity (e.g., printer, memory unit) with a finite count of identical copies.</td></tr>
+                  <tr><td><strong>Allocation</strong></td><td>Resources currently assigned to each process.</td></tr>
+                  <tr><td><strong>Maximum</strong></td><td>The worst-case total resources a process declares it may ever need.</td></tr>
+                  <tr><td><strong>Need</strong></td><td>Remaining resources a process may still request (<code>Maximum - Allocation</code>).</td></tr>
+                  <tr><td><strong>Available</strong></td><td>Free resource instances not currently allocated (<code>Total - Sum(Allocation)</code>).</td></tr>
+                  <tr><td><strong>Work</strong></td><td>Temporary vector initialized to <code>Available</code> that tracks free resources during safety simulation.</td></tr>
+                  <tr><td><strong>Finish</strong></td><td>Boolean array tracking whether each process can complete in the safety check.</td></tr>
+                  <tr><td><strong>Safe State / Sequence</strong></td><td>A state with at least one ordering of processes allowing all to finish without deadlock.</td></tr>
+                  <tr><td><strong>Unsafe State</strong></td><td>A state with no guaranteed safe sequence (not necessarily deadlocked yet).</td></tr>
+                  <tr><td><strong>Deadlock</strong></td><td>A state where a set of processes are permanently blocked waiting for each other.</td></tr>
+                  <tr><td><strong>Deadlock Avoidance</strong></td><td>Checking each request in advance so the system never enters an unsafe state.</td></tr>
+                  <tr><td><strong>Tentative Allocation</strong></td><td>Temporarily applying a request to test safety before committing or rolling back.</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="docs-chapter" id="ch-10">
+              <h1>Chapter 10 — Limitations &amp; Scope</h1>
+              <p>Banker Lab is an <strong>educational simulator</strong>, not a production OS kernel scheduler.</p>
+              <ul>
+                <li><strong>Theoretical Assumptions:</strong> The Banker's Algorithm assumes a fixed number of processes, fixed total resource instances, and advance knowledge of each process's maximum resource requirements—conditions rarely met in general-purpose operating systems.</li>
+                <li><strong>Simulator Bounds:</strong> Supports up to 8 processes and 6 resource types (1–15 instances each) to keep matrices and graphs readable.</li>
+              </ul>
+            </div>
+
+            <div class="docs-chapter" id="ch-11">
+              <h1>Chapter 11 — Project Team</h1>
+              <p><strong>Project Title:</strong> Banker Lab — Interactive Deadlock Avoidance Simulator</p>
+              <p><strong>Project Category:</strong> Operating Systems Mini Project</p>
+              <p><strong>Institution:</strong> Siddaganga Institute of Technology (SIT), Tumakuru</p>
+              <table class="docs-table">
+                <thead><tr><th>USN</th><th>Contributor</th></tr></thead>
+                <tbody>
+                  <tr><td>1SI25CS237</td><td>Snehil Pandey</td></tr>
+                  <tr><td>1SI25CS238</td><td>Soumya Hugar</td></tr>
+                  <tr><td>1SI25CS239</td><td>Saurabh Raghoji</td></tr>
+                  <tr><td>1SI25CS240</td><td>Spoorthi</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="docs-chapter-nav">
+              <button class="btn" id="btn-doc-prev">← Previous Chapter</button>
+              <button class="btn btn-primary" id="btn-doc-next">Next Chapter →</button>
+            </div>
+
+          </article>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- GUIDED CONFIGURATION WIZARD MODAL -->
@@ -2411,6 +2640,59 @@
           const isLight = root.classList.toggle('light');
           root.classList.toggle('dark', !isLight);
           try { localStorage.setItem('banker-lab-theme', isLight ? 'light' : 'dark'); } catch (e) {}
+        });
+
+        // In-App Documentation View
+        const docsView = document.getElementById('docs-view');
+        const workspaceEl = document.getElementById('workspace');
+        const mobileNavEl = document.querySelector('.mobile-bottom-nav');
+        const docsScroll = document.getElementById('docs-scroll');
+        const docsProgress = document.getElementById('docs-progress-fill');
+        const tocLinks = Array.from(document.querySelectorAll('.docs-toc-link'));
+        const docChapters = Array.from(document.querySelectorAll('.docs-chapter'));
+        let activeDocIdx = 0;
+
+        function showDocChapter(idx) {
+          activeDocIdx = Math.max(0, Math.min(docChapters.length - 1, idx));
+          docChapters.forEach((ch, i) => ch.classList.toggle('active', i === activeDocIdx));
+          tocLinks.forEach((lnk, i) => lnk.classList.toggle('active', i === activeDocIdx));
+          document.getElementById('btn-doc-prev').disabled = activeDocIdx === 0;
+          document.getElementById('btn-doc-next').disabled = activeDocIdx === docChapters.length - 1;
+          docsScroll.scrollTop = 0;
+          docsProgress.style.width = '0%';
+        }
+
+        document.getElementById('btn-open-docs').addEventListener('click', () => {
+          docsView.classList.add('active');
+          workspaceEl.style.display = 'none';
+          if (mobileNavEl) mobileNavEl.style.display = 'none';
+          showDocChapter(activeDocIdx);
+        });
+
+        document.getElementById('btn-close-docs').addEventListener('click', () => {
+          docsView.classList.remove('active');
+          workspaceEl.style.display = '';
+          if (mobileNavEl) mobileNavEl.style.display = '';
+        });
+
+        tocLinks.forEach((lnk, i) => {
+          lnk.addEventListener('click', () => showDocChapter(i));
+        });
+
+        document.getElementById('btn-doc-prev').addEventListener('click', () => showDocChapter(activeDocIdx - 1));
+        document.getElementById('btn-doc-next').addEventListener('click', () => showDocChapter(activeDocIdx + 1));
+
+        docsScroll.addEventListener('scroll', () => {
+          const max = docsScroll.scrollHeight - docsScroll.clientHeight;
+          docsProgress.style.width = max > 0 ? `${(docsScroll.scrollTop / max) * 100}%` : '100%';
+        });
+
+        document.getElementById('docs-search').addEventListener('input', (e) => {
+          const q = e.target.value.trim().toLowerCase();
+          docChapters.forEach((ch, i) => {
+            const match = !q || ch.textContent.toLowerCase().includes(q);
+            tocLinks[i].classList.toggle('hidden-by-search', !match);
+          });
         });
 
         document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {

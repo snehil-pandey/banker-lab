@@ -210,6 +210,14 @@ select.preset-select:focus, select.ctrl-select:focus { border-color: var(--sky);
   grid-template-columns: 0px 1fr 350px;
 }
 
+.workspace.right-collapsed {
+  grid-template-columns: 340px 1fr 0px;
+}
+
+.workspace.left-collapsed.right-collapsed {
+  grid-template-columns: 0px 1fr 0px;
+}
+
 .panel {
   background: var(--bg-panel);
   display: flex;
@@ -226,6 +234,19 @@ select.preset-select:focus, select.ctrl-select:focus { border-color: var(--sky);
 .workspace.left-collapsed .panel-left {
   border-right: none;
   overflow: hidden;
+}
+
+.workspace.right-collapsed .panel-right {
+  border-left: none;
+  overflow: hidden;
+}
+
+.topology-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  width: 100%;
+  margin-bottom: 8px;
 }
 
 .panel-center {
